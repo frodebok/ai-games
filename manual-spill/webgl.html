@@ -781,46 +781,46 @@
     const matMountain = new THREE.MeshStandardMaterial({ color: 0x35536b, roughness: 0.95, flatShading: true });
     const matSnow = new THREE.MeshStandardMaterial({ color: 0xedf6fa, roughness: 0.75, flatShading: true });
 
-    // Dynamic 50 m Biomes (smooth real-time color morphing with zero GC overhead!)
+    // Dynamic 50 m Mountain-to-Valley Biomes (synced with real 3D landscape prop zones!)
     const BIOMES = [
       {
-        name: "🌲 Alpindal",
-        sky: new THREE.Color(0x2c4f6b), fog: new THREE.Color(0x7c8f96), fogDensity: 0.0155,
-        hemiSky: new THREE.Color(0xffe9c2), hemiGnd: new THREE.Color(0x264234), hemiInt: 0.95,
-        sun: new THREE.Color(0xffdfb0), sunInt: 2.2, sunOrb: new THREE.Color(0xfff3c4), sunY: 32,
-        dirt: new THREE.Color(0x8f6642), grass: new THREE.Color(0x3b7a47),
-        pine: new THREE.Color(0x1e4d3b), pineL: new THREE.Color(0x2a664b),
+        name: "🏔️ Over tregrensa",
+        sky: new THREE.Color(0x2d5478), fog: new THREE.Color(0x9bb5c7), fogDensity: 0.0135,
+        hemiSky: new THREE.Color(0xfff1d6), hemiGnd: new THREE.Color(0x4b5442), hemiInt: 1.02,
+        sun: new THREE.Color(0xffe9c4), sunInt: 2.35, sunOrb: new THREE.Color(0xfff6d6), sunY: 36,
+        dirt: new THREE.Color(0x7c6f63), grass: new THREE.Color(0x6e7b56),
+        pine: new THREE.Color(0x2a5442), pineL: new THREE.Color(0x3a6b54),
+        rock: new THREE.Color(0x68747d), mtn: new THREE.Color(0x445d73), snow: new THREE.Color(0xf2f8fc),
+      },
+      {
+        name: "🌲 Tregrensa",
+        sky: new THREE.Color(0x2c4f6b), fog: new THREE.Color(0x7c929c), fogDensity: 0.015,
+        hemiSky: new THREE.Color(0xffe9c2), hemiGnd: new THREE.Color(0x2b4a36), hemiInt: 0.98,
+        sun: new THREE.Color(0xffdfb0), sunInt: 2.25, sunOrb: new THREE.Color(0xfff3c4), sunY: 32,
+        dirt: new THREE.Color(0x8f6642), grass: new THREE.Color(0x477d48),
+        pine: new THREE.Color(0x1f523e), pineL: new THREE.Color(0x2e6d50),
         rock: new THREE.Color(0x5d6b73), mtn: new THREE.Color(0x35536b), snow: new THREE.Color(0xedf6fa),
       },
       {
-        name: "🍁 Gylden Høst & Solnedgang",
+        name: "🌲🌲 Tett Granskog",
+        sky: new THREE.Color(0x203c52), fog: new THREE.Color(0x5d7a78), fogDensity: 0.0168,
+        hemiSky: new THREE.Color(0xdbeee0), hemiGnd: new THREE.Color(0x1a3324), hemiInt: 0.90,
+        sun: new THREE.Color(0xffe3b8), sunInt: 2.05, sunOrb: new THREE.Color(0xfff0c8), sunY: 26,
+        dirt: new THREE.Color(0x785032), grass: new THREE.Color(0x2b6137),
+        pine: new THREE.Color(0x143d2d), pineL: new THREE.Color(0x21573f),
+        rock: new THREE.Color(0x4e5c61), mtn: new THREE.Color(0x284254), snow: new THREE.Color(0xe2eef2),
+      },
+      {
+        name: "🍁 Høstskog & Solnedgang",
         sky: new THREE.Color(0x6e3548), fog: new THREE.Color(0xc4734d), fogDensity: 0.0165,
-        hemiSky: new THREE.Color(0xffc994), hemiGnd: new THREE.Color(0x4a2f1d), hemiInt: 0.95,
+        hemiSky: new THREE.Color(0xffc994), hemiGnd: new THREE.Color(0x4a2f1d), hemiInt: 0.96,
         sun: new THREE.Color(0xffa959), sunInt: 2.35, sunOrb: new THREE.Color(0xffc978), sunY: 16,
         dirt: new THREE.Color(0x9b5431), grass: new THREE.Color(0x7d6528),
-        pine: new THREE.Color(0xb0481e), pineL: new THREE.Color(0xd97a20),
+        pine: new THREE.Color(0x5c4724), pineL: new THREE.Color(0x826328),
         rock: new THREE.Color(0x6b5752), mtn: new THREE.Color(0x5b3d4f), snow: new THREE.Color(0xffe1cc),
       },
       {
-        name: "🏜️ Utah Red Rock",
-        sky: new THREE.Color(0x4b77a3), fog: new THREE.Color(0xd4956a), fogDensity: 0.0145,
-        hemiSky: new THREE.Color(0xffe4bd), hemiGnd: new THREE.Color(0x6e3a22), hemiInt: 1.0,
-        sun: new THREE.Color(0xffe0ad), sunInt: 2.45, sunOrb: new THREE.Color(0xfff1c9), sunY: 36,
-        dirt: new THREE.Color(0xc77746), grass: new THREE.Color(0xb05431),
-        pine: new THREE.Color(0x4a633d), pineL: new THREE.Color(0x67804f),
-        rock: new THREE.Color(0x8c4730), mtn: new THREE.Color(0x8f3f26), snow: new THREE.Color(0xe3b891),
-      },
-      {
-        name: "❄️ Isbre & Høyfjell",
-        sky: new THREE.Color(0x3a648c), fog: new THREE.Color(0xb8d7eb), fogDensity: 0.016,
-        hemiSky: new THREE.Color(0xe6f4ff), hemiGnd: new THREE.Color(0x567387), hemiInt: 1.05,
-        sun: new THREE.Color(0xeef7ff), sunInt: 2.3, sunOrb: new THREE.Color(0xffffff), sunY: 28,
-        dirt: new THREE.Color(0x5b6c7a), grass: new THREE.Color(0xd7e7f2),
-        pine: new THREE.Color(0x285654), pineL: new THREE.Color(0x477d78),
-        rock: new THREE.Color(0x6c7f8f), mtn: new THREE.Color(0x5a7b96), snow: new THREE.Color(0xf7fcff),
-      },
-      {
-        name: "🌌 Nordlys-natt",
+        name: "🌌 Nordlys-natt & Lysløype",
         sky: new THREE.Color(0x0b182b), fog: new THREE.Color(0x133b48), fogDensity: 0.0175,
         hemiSky: new THREE.Color(0x5ce8c9), hemiGnd: new THREE.Color(0x0f222d), hemiInt: 0.85,
         sun: new THREE.Color(0x9ee8ff), sunInt: 1.75, sunOrb: new THREE.Color(0x80ffe2), sunY: 24,
@@ -978,16 +978,29 @@
     let builtMtnX = -40;
     const spawnedChunks = [];
 
-    // Shared unit geometries for world props (prevents GPU memory churn on infinite trail)
+    // Shared unit geometries & zone-specific materials for world props (zero GPU memory churn!)
+    const matAutumnRed = new THREE.MeshStandardMaterial({ color: 0xc23f1d, roughness: 0.85, flatShading: true });
+    const matAutumnGold = new THREE.MeshStandardMaterial({ color: 0xe38c1e, roughness: 0.85, flatShading: true });
+    const matCairnRed = new THREE.MeshStandardMaterial({ color: 0xd93829, roughness: 0.75 });
+    const matFence = new THREE.MeshStandardMaterial({ color: 0x6b4b32, roughness: 0.92 });
+    const matLanternGlow = new THREE.MeshBasicMaterial({ color: 0xffd166 });
+
     const GEO_TRUNK = new THREE.CylinderGeometry(0.11, 0.17, 1.3, 6);
     const GEO_PINE_0 = new THREE.ConeGeometry(1.05, 1.6, 7);
     const GEO_PINE_1 = new THREE.ConeGeometry(0.81, 1.4, 7);
     const GEO_PINE_2 = new THREE.ConeGeometry(0.57, 1.2, 7);
+    const GEO_CANOPY = new THREE.IcosahedronGeometry(0.92, 0);
     const GEO_ROCK = new THREE.DodecahedronGeometry(1, 0);
+    const GEO_SNOW_PATCH = new THREE.CylinderGeometry(1.0, 1.15, 0.12, 7);
+    const GEO_FENCE_POST = new THREE.CylinderGeometry(0.055, 0.065, 0.95, 5);
+    const GEO_FENCE_RAIL = new THREE.BoxGeometry(2.2, 0.08, 0.07);
+    const GEO_LANTERN_POST = new THREE.CylinderGeometry(0.05, 0.07, 2.2, 6);
+    const GEO_LANTERN_BULB = new THREE.OctahedronGeometry(0.22, 0);
     const GEO_MTN_PEAK = new THREE.ConeGeometry(1, 1, 5);
     const GEO_MTN_CAP = new THREE.ConeGeometry(0.365, 0.34, 5);
     const SHARED_GEOS = new Set([
-      GEO_TRUNK, GEO_PINE_0, GEO_PINE_1, GEO_PINE_2, GEO_ROCK, GEO_MTN_PEAK, GEO_MTN_CAP
+      GEO_TRUNK, GEO_PINE_0, GEO_PINE_1, GEO_PINE_2, GEO_CANOPY, GEO_ROCK, GEO_SNOW_PATCH,
+      GEO_FENCE_POST, GEO_FENCE_RAIL, GEO_LANTERN_POST, GEO_LANTERN_BULB, GEO_MTN_PEAK, GEO_MTN_CAP
     ]);
 
     function disposeObjectGeometries(obj) {
@@ -1012,6 +1025,65 @@
         g.add(cone);
       }
       g.scale.setScalar(scale);
+      return g;
+    }
+
+    function createAutumnTree3D(scale = 1, warmGold = false) {
+      const g = new THREE.Group();
+      const trunk = new THREE.Mesh(GEO_TRUNK, matTrunk);
+      trunk.position.y = 0.82; trunk.scale.set(0.95, 1.3, 0.95); trunk.castShadow = true; g.add(trunk);
+      const leafMat = warmGold ? matAutumnGold : matAutumnRed;
+      const c1 = new THREE.Mesh(GEO_CANOPY, leafMat);
+      c1.position.set(0, 2.25, 0); c1.scale.set(1.15, 0.95, 1.05); c1.castShadow = true; g.add(c1);
+      const c2 = new THREE.Mesh(GEO_CANOPY, warmGold ? matAutumnRed : matAutumnGold);
+      c2.position.set(0.55, 1.85, 0.25); c2.scale.set(0.75, 0.68, 0.72); c2.castShadow = true; g.add(c2);
+      const c3 = new THREE.Mesh(GEO_CANOPY, leafMat);
+      c3.position.set(-0.5, 1.92, -0.2); c3.scale.set(0.72, 0.65, 0.7); g.add(c3);
+      g.scale.setScalar(scale);
+      return g;
+    }
+
+    function createCairn3D(scale = 1) {
+      // Classic Norwegian high-alpine steinvarde (stacked flat stones + red DNT top stone!)
+      const g = new THREE.Group();
+      const radii = [0.46, 0.34, 0.24, 0.15];
+      let curY = 0;
+      for (let i = 0; i < radii.length; i++) {
+        const s = new THREE.Mesh(GEO_ROCK, i === 2 ? matCairnRed : matRock);
+        const h = radii[i] * 0.62;
+        s.scale.set(radii[i], h, radii[i] * 0.92);
+        s.position.y = curY + h * 0.65;
+        s.rotation.y = i * 1.1;
+        s.castShadow = true;
+        g.add(s);
+        curY += h * 1.15;
+      }
+      g.scale.setScalar(scale);
+      return g;
+    }
+
+    function createTrailFence3D(slopeAng) {
+      const g = new THREE.Group();
+      const p1 = new THREE.Mesh(GEO_FENCE_POST, matFence);
+      p1.position.set(-0.9, 0.45, 0); p1.castShadow = true; g.add(p1);
+      const p2 = new THREE.Mesh(GEO_FENCE_POST, matFence);
+      p2.position.set(0.9, 0.45, 0); p2.castShadow = true; g.add(p2);
+      const r1 = new THREE.Mesh(GEO_FENCE_RAIL, matFence);
+      r1.position.set(0, 0.72, 0); r1.castShadow = true; g.add(r1);
+      const r2 = new THREE.Mesh(GEO_FENCE_RAIL, matFence);
+      r2.position.set(0, 0.38, 0); g.add(r2);
+      g.rotation.z = slopeAng;
+      return g;
+    }
+
+    function createLanternPost3D() {
+      const g = new THREE.Group();
+      const post = new THREE.Mesh(GEO_LANTERN_POST, matFence);
+      post.position.y = 1.1; post.castShadow = true; g.add(post);
+      const arm = new THREE.Mesh(GEO_FENCE_RAIL, matFence);
+      arm.scale.set(0.22, 0.7, 0.7); arm.position.set(0, 2.15, 0.22); g.add(arm);
+      const bulb = new THREE.Mesh(GEO_LANTERN_BULB, matLanternGlow);
+      bulb.position.set(0, 2.02, 0.40); g.add(bulb);
       return g;
     }
 
@@ -1053,36 +1125,132 @@
         buildTerrainChunk(builtTerrainX, builtTerrainX + 18);
         builtTerrainX += 18;
       }
-      // Trees & boulders along both sides of the singletrack
+      // Zone-aware 3D Landscape Props: Summit (no trees!) -> Treeline -> Dense Pine Forest -> Autumn Broadleaf -> Night Lantern Trail
       while (builtPropX < xNow + 72) {
         const x = builtPropX;
-        const y = terrain.sample(x).y;
+        const tS = terrain.sample(x);
+        const y = tS.y;
+        const slopeAng = Math.atan(tS.slope);
+        const zoneDist = Math.max(0, x - 2);
+        const zone = Math.floor(zoneDist / 50) % 5;
         const h1 = hash01(x * 3.17);
-        if (h1 > 0.28) {
-          const tree = createTree3D(0.9 + hash01(x * 7.3) * 0.9);
-          const zBack = -2.4 - hash01(x * 5.9) * 7.5;
-          tree.position.set(x, y + (-zBack - 1.15) * 0.16 - 0.15, zBack);
-          tree.userData.endX = x + 2;
-          worldGroup.add(tree);
-          spawnedChunks.push(tree);
-        }
-        if (hash01(x * 9.7) > 0.65) {
-          const r = 0.28 + hash01(x * 4.1) * 0.45;
-          const rock = new THREE.Mesh(GEO_ROCK, matRock);
-          rock.scale.set(r * 1.2, r * 0.75, r);
-          rock.position.set(x + 1.1, y + 0.12, -1.6 - hash01(x * 2.3) * 2.5);
-          rock.castShadow = true; rock.receiveShadow = true;
-          rock.userData.endX = x + 2;
-          worldGroup.add(rock);
-          spawnedChunks.push(rock);
-        }
-        // Occasional foreground tree on lower side (keep start zone x < 10 unobstructed!)
-        if (x > 10 && hash01(x * 11.9) > 0.80) {
-          const fgTree = createTree3D(0.75 + hash01(x * 2.1) * 0.45);
-          fgTree.position.set(x, y - 2.3, 4.4 + hash01(x * 6.2) * 2.8);
-          fgTree.userData.endX = x + 2;
-          worldGroup.add(fgTree);
-          spawnedChunks.push(fgTree);
+        const h2 = hash01(x * 9.7);
+
+        if (zone === 0) {
+          // 0-50 m: OVER TREGRENSA (Bare alpine summit — jagged boulders, snow patches & Norwegian cairns, ZERO trees!)
+          if (h1 > 0.32) {
+            const r = 0.45 + hash01(x * 4.1) * 0.85;
+            const rock = new THREE.Mesh(GEO_ROCK, matRock);
+            const zBack = -2.2 - hash01(x * 5.9) * 6.5;
+            rock.scale.set(r * 1.35, r * 0.82, r * 1.1);
+            rock.position.set(x, y + (-zBack - 1.15) * 0.16 + r * 0.2, zBack);
+            rock.rotation.set(h2 * 1.5, h1 * 3.1, 0);
+            rock.castShadow = true; rock.receiveShadow = true;
+            rock.userData.endX = x + 3;
+            worldGroup.add(rock); spawnedChunks.push(rock);
+          }
+          if (h2 > 0.62) {
+            // Alpine snow patch on the hillside
+            const sp = new THREE.Mesh(GEO_SNOW_PATCH, matSnow);
+            const zBack = -2.8 - hash01(x * 2.7) * 6.5;
+            sp.scale.set(1.4 + h1 * 1.6, 1, 0.9 + h2 * 1.1);
+            sp.position.set(x + 1.0, y + (-zBack - 1.15) * 0.16 + 0.04, zBack);
+            sp.rotation.z = slopeAng;
+            sp.userData.endX = x + 4;
+            worldGroup.add(sp); spawnedChunks.push(sp);
+          }
+          if (h1 < 0.18 && x > 6) {
+            // Classic Norwegian steinvarde marking the high-mountain trail!
+            const cairn = createCairn3D(0.85 + h2 * 0.45);
+            cairn.position.set(x + 0.6, y + 0.08, -1.75);
+            cairn.userData.endX = x + 2;
+            worldGroup.add(cairn); spawnedChunks.push(cairn);
+          }
+        } else if (zone === 1) {
+          // 50-100 m: TREGRENSA (Gradually appearing short, wind-swept pines + boulders)
+          const progress = (zoneDist - 50) / 50; // 0..1 denser & taller as you descend!
+          if (h1 > 0.68 - progress * 0.38) {
+            const tree = createTree3D(0.42 + progress * 0.48 + hash01(x * 7.3) * 0.35);
+            const zBack = -2.5 - hash01(x * 5.9) * 7.5;
+            tree.position.set(x, y + (-zBack - 1.15) * 0.16 - 0.15, zBack);
+            tree.userData.endX = x + 2;
+            worldGroup.add(tree); spawnedChunks.push(tree);
+          }
+          if (h2 > 0.55) {
+            const r = 0.35 + hash01(x * 4.1) * 0.55;
+            const rock = new THREE.Mesh(GEO_ROCK, matRock);
+            rock.scale.set(r * 1.2, r * 0.75, r);
+            rock.position.set(x + 1.1, y + 0.12, -1.7 - hash01(x * 2.3) * 3.0);
+            rock.castShadow = true; rock.receiveShadow = true;
+            rock.userData.endX = x + 2;
+            worldGroup.add(rock); spawnedChunks.push(rock);
+          }
+        } else if (zone === 2) {
+          // 100-150 m: TETT GRANSKOG (Dense towering Nordic spruce forest + wooden trail fences!)
+          const tree1 = createTree3D(1.05 + hash01(x * 7.3) * 0.85);
+          const z1 = -2.2 - hash01(x * 5.9) * 4.2;
+          tree1.position.set(x, y + (-z1 - 1.15) * 0.16 - 0.15, z1);
+          tree1.userData.endX = x + 2;
+          worldGroup.add(tree1); spawnedChunks.push(tree1);
+
+          if (h1 > 0.25) {
+            const tree2 = createTree3D(1.25 + hash01(x * 4.9) * 0.9);
+            const z2 = -6.2 - hash01(x * 8.1) * 4.5;
+            tree2.position.set(x + 1.3, y + (-z2 - 1.15) * 0.16 - 0.15, z2);
+            tree2.userData.endX = x + 3;
+            worldGroup.add(tree2); spawnedChunks.push(tree2);
+          }
+          if (h2 > 0.68) {
+            const fence = createTrailFence3D(slopeAng);
+            fence.position.set(x + 0.5, y, -1.45);
+            fence.userData.endX = x + 3;
+            worldGroup.add(fence); spawnedChunks.push(fence);
+          }
+          if (hash01(x * 11.9) > 0.62) {
+            const fgTree = createTree3D(0.85 + hash01(x * 2.1) * 0.55);
+            fgTree.position.set(x, y - 2.3, 4.4 + hash01(x * 6.2) * 2.8);
+            fgTree.userData.endX = x + 2;
+            worldGroup.add(fgTree); spawnedChunks.push(fgTree);
+          }
+        } else if (zone === 3) {
+          // 150-200 m: HØSTSKOG & SOLNEDGANG (Broadleaf autumn trees in red/gold + wooden bike-park fences!)
+          if (h1 > 0.22) {
+            const useAutumn = hash01(x * 6.1) > 0.22;
+            const tree = useAutumn
+              ? createAutumnTree3D(0.95 + hash01(x * 7.3) * 0.75, hash01(x * 13.7) > 0.5)
+              : createTree3D(0.95 + hash01(x * 7.3) * 0.65);
+            const zBack = -2.4 - hash01(x * 5.9) * 7.2;
+            tree.position.set(x, y + (-zBack - 1.15) * 0.16 - 0.15, zBack);
+            tree.userData.endX = x + 2;
+            worldGroup.add(tree); spawnedChunks.push(tree);
+          }
+          if (h2 > 0.58) {
+            const fence = createTrailFence3D(slopeAng);
+            fence.position.set(x + 0.4, y, -1.45);
+            fence.userData.endX = x + 3;
+            worldGroup.add(fence); spawnedChunks.push(fence);
+          }
+          if (hash01(x * 11.9) > 0.72) {
+            const fgTree = createAutumnTree3D(0.8 + hash01(x * 2.1) * 0.4, hash01(x * 3.7) > 0.5);
+            fgTree.position.set(x, y - 2.4, 4.6 + hash01(x * 6.2) * 2.6);
+            fgTree.userData.endX = x + 2;
+            worldGroup.add(fgTree); spawnedChunks.push(fgTree);
+          }
+        } else {
+          // 200 m+: NORDLYS-NATT & LYSLØYPE (Glowing trail lanterns lining the singletrack + dark pines!)
+          if (h1 > 0.30) {
+            const tree = createTree3D(1.0 + hash01(x * 7.3) * 0.85);
+            const zBack = -2.8 - hash01(x * 5.9) * 7.0;
+            tree.position.set(x, y + (-zBack - 1.15) * 0.16 - 0.15, zBack);
+            tree.userData.endX = x + 2;
+            worldGroup.add(tree); spawnedChunks.push(tree);
+          }
+          if (Math.floor(x / 9.6) !== Math.floor((x - 3.2) / 9.6)) {
+            const lantern = createLanternPost3D();
+            lantern.position.set(x, y, -1.55);
+            lantern.userData.endX = x + 2;
+            worldGroup.add(lantern); spawnedChunks.push(lantern);
+          }
         }
         builtPropX += 3.2;
       }
