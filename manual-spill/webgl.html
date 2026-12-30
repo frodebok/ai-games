@@ -2713,7 +2713,53 @@
         statusBanner.style.opacity = "0"; hudDist.className = "dist-big";
       }
 
-      if ((state.theta * 180) / Math.PI > 122) { triggerFail("Loop-out! Tipp bakover 😅"); return; }
+      // Real physical ground-contact check: only fail when a body part or bike part (other than rear wheel) actually hits the dirt!
+      if (state.phase === "manual") {
+        const wb = bike.wheelbase;
+        const bbX = wb * 0.37, bbY = -0.02;
+        const barX = wb * 0.79, barY = wb * 0.57;
+        const postH = currentBikeKey === "dirt" ? 0.030 : 0.046;
+        const sadX = wb * 0.295 - 0.020;
+        const sadTopY = wb * 0.31 + postH + 0.038;
+
+        let hipX = bbX + state.rx * 0.44 - 0.06;
+        let hipY = bbY + 0.56 + state.ry * 0.24;
+        const sadDx = Math.abs(hipX - sadX);
+        if (sadDx < 0.24) {
+          const arc = Math.cos((sadDx / 0.24) * (Math.PI * 0.5));
+          const minOver = sadTopY + 0.085 + arc * 0.065;
+          if (hipY < minOver) hipY = minOver;
+        }
+        const hdx = hipX - bbX, hdy = hipY - bbY;
+        const hDist = Math.hypot(hdx, hdy);
+        if (hDist > 0.84) { hipX = bbX + (hdx / hDist) * 0.84; hipY = bbY + (hdy / hDist) * 0.84; }
+
+        let shX = hipX + 0.30 + state.rx * 0.08;
+        let shY = hipY + 0.36 + state.ry * 0.08;
+        const sdx = shX - barX, sdy = shY - barY;
+        const sDist = Math.hypot(sdx, sdy);
+        if (sDist > 0.65) { shX = barX + (sdx / sDist) * 0.65; shY = barY + (sdy / sDist) * 0.65; }
+
+        const cosT = Math.cos(state.theta), sinT = Math.sin(state.theta);
+        const hitCheck = (lx, ly, rad, msg) => {
+          const wx = state.x + lx * cosT - ly * sinT;
+          const wy = state.y + lx * sinT + ly * cosT;
+          if (wy - rad <= terrain.sample(wx).y) {
+            triggerFail(msg);
+            return true;
+          }
+          return false;
+        };
+
+        if (
+          hitCheck(shX + 0.085, shY + 0.185, 0.135, "Hjelmen tok nedi! 🪖") ||
+          hitCheck(shX, shY, 0.13, "Ryggen tok nedi! 😅") ||
+          hitCheck(hipX, hipY, 0.11, "Rumpa tok nedi! 😅") ||
+          hitCheck(sadX, sadTopY, 0.04, "Setet tok nedi! 🚵") ||
+          hitCheck(barX, barY, 0.04, "Styret tok nedi! 🚵")
+        ) return;
+      }
+      if ((state.theta * 180) / Math.PI > 178) { triggerFail("Loop-out! Tipp bakover 😅"); return; }
 
       if (state.phase === "manual") state.manualDist = Math.max(0, state.x - state.manualStartX);
       const kmh = Math.hypot(state.vx, state.vy) * 3.6;
