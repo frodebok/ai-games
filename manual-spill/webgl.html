@@ -765,7 +765,7 @@
     }
 
     function updateTrailMarkers() {
-      if (state.phase === "rollin") return;
+      if (state.phase === "ready" || state.phase === "rollin") return;
       while (state.manualStartX + nextMarkerDist < state.x + 65) {
         placeTrailMarker(state.manualStartX + nextMarkerDist, `${nextMarkerDist} m`, "dist");
         nextMarkerDist += 25;
@@ -951,8 +951,10 @@
     const matHelmet = new THREE.MeshStandardMaterial({ color: 0x7cb8e4, roughness: 0.42, metalness: 0.08 }); // ice-blue trail helmet
     const matHelmetStripe = new THREE.MeshStandardMaterial({ color: 0x5ea0d1, roughness: 0.4 });
     const matSunglasses = new THREE.MeshStandardMaterial({ color: 0x2e1f47, metalness: 0.85, roughness: 0.15 });
-    const matShoe = new THREE.MeshStandardMaterial({ color: 0x1e2228, roughness: 0.78 });
-    const matSole = new THREE.MeshStandardMaterial({ color: 0x2f353d, roughness: 0.9 });
+    const matShoe = new THREE.MeshStandardMaterial({ color: 0x1e2228, roughness: 0.75 });
+    const matSole = new THREE.MeshStandardMaterial({ color: 0xd8dee6, roughness: 0.88 });
+    const matTread = new THREE.MeshStandardMaterial({ color: 0x262b32, roughness: 0.95 });
+    const matLace = new THREE.MeshStandardMaterial({ color: 0xe6edf5, roughness: 0.65 });
     const matDark = new THREE.MeshStandardMaterial({ color: 0x181d22, roughness: 0.7 });
     const matWhite = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 });
     const matChain = new THREE.MeshStandardMaterial({ color: 0x7a8590, metalness: 0.75, roughness: 0.35 });
@@ -969,13 +971,19 @@
     const GEO_EYE = new THREE.SphereGeometry(0.022, 10, 8);
     const GEO_PUPIL = new THREE.SphereGeometry(0.013, 8, 8);
     const GEO_NOSE = new THREE.SphereGeometry(0.022, 10, 8);
-    const GEO_SHOE_UPPER = new THREE.BoxGeometry(0.24, 0.072, 0.105);
-    const GEO_SHOE_SOLE = new THREE.BoxGeometry(0.25, 0.026, 0.11);
+    const GEO_SHOE_HEEL = new THREE.SphereGeometry(0.048, 12, 10);
+    const GEO_SHOE_VAMP = new THREE.CapsuleGeometry(0.044, 0.12, 6, 12);
+    const GEO_SHOE_TOE = new THREE.SphereGeometry(0.042, 12, 10);
+    const GEO_SHOE_COLLAR = new THREE.CylinderGeometry(0.044, 0.048, 0.036, 12);
+    const GEO_SHOE_SOLE = new THREE.CapsuleGeometry(0.015, 0.21, 5, 10);
+    const GEO_SHOE_LACE = new THREE.CapsuleGeometry(0.0045, 0.056, 3, 6);
     const GEO_CALIPER = new THREE.BoxGeometry(0.065, 0.048, 0.046);
     const GEO_PEDAL = new THREE.BoxGeometry(0.115, 0.022, 0.095);
     for (const g of [
       GEO_KNEE, GEO_SHOULDER, GEO_ELBOW, GEO_GLOVE, GEO_ANKLE,
-      GEO_EYE, GEO_PUPIL, GEO_NOSE, GEO_SHOE_UPPER, GEO_SHOE_SOLE, GEO_CALIPER, GEO_PEDAL
+      GEO_EYE, GEO_PUPIL, GEO_NOSE,
+      GEO_SHOE_HEEL, GEO_SHOE_VAMP, GEO_SHOE_TOE, GEO_SHOE_COLLAR, GEO_SHOE_SOLE, GEO_SHOE_LACE,
+      GEO_CALIPER, GEO_PEDAL
     ]) SHARED_GEOS.add(g);
 
     function makeWheel3D(r) {
@@ -1161,11 +1169,53 @@
       const seg = (radTop, radBot, mat) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(radTop, radBot, 1, 10), mat); m.castShadow = true; bikeGroup.add(m); return m; };
       const makeShoe = () => {
         const g = new THREE.Group();
-        // Pivot at the ankle joint so the foot rotates naturally with the shin/ankle
-        const upper = new THREE.Mesh(GEO_SHOE_UPPER, matShoe);
-        upper.position.set(0.04, -0.003, 0); upper.castShadow = true; g.add(upper);
-        const sole = new THREE.Mesh(GEO_SHOE_SOLE, matSole);
-        sole.position.set(0.04, -0.051, 0); g.add(sole);
+        // Sleek sculpted MTB flat-pedal shoe pivoted at the ankle joint (0, 0, 0)
+        const collar = new THREE.Mesh(GEO_SHOE_COLLAR, matShoe);
+        collar.position.set(-0.006, -0.008, 0);
+        collar.rotation.z = 0.14;
+        collar.scale.set(1.08, 1.0, 1.02);
+        collar.castShadow = true;
+        g.add(collar);
+
+        const heel = new THREE.Mesh(GEO_SHOE_HEEL, matShoe);
+        heel.position.set(-0.028, -0.026, 0);
+        heel.scale.set(1.12, 0.92, 1.02);
+        heel.castShadow = true;
+        g.add(heel);
+
+        const vamp = new THREE.Mesh(GEO_SHOE_VAMP, matShoe);
+        vamp.position.set(0.056, -0.028, 0);
+        vamp.rotation.z = Math.PI / 2 - 0.13;
+        vamp.scale.set(0.84, 1.0, 1.12);
+        vamp.castShadow = true;
+        g.add(vamp);
+
+        const toe = new THREE.Mesh(GEO_SHOE_TOE, matShoe);
+        toe.position.set(0.134, -0.036, 0);
+        toe.scale.set(1.22, 0.66, 1.08);
+        toe.castShadow = true;
+        g.add(toe);
+
+        // Crisp contrast midsole + grippy dark rubber tread underneath
+        const midsole = new THREE.Mesh(GEO_SHOE_SOLE, matSole);
+        midsole.position.set(0.052, -0.051, 0);
+        midsole.rotation.z = Math.PI / 2;
+        midsole.scale.set(0.75, 1.0, 3.1);
+        g.add(midsole);
+
+        const tread = new THREE.Mesh(GEO_SHOE_SOLE, matTread);
+        tread.position.set(0.052, -0.059, 0);
+        tread.rotation.z = Math.PI / 2;
+        tread.scale.set(0.55, 1.02, 3.15);
+        g.add(tread);
+
+        // Subtle athletic laces across the instep
+        for (let i = 0; i < 3; i++) {
+          const lace = new THREE.Mesh(GEO_SHOE_LACE, matLace);
+          lace.position.set(0.044 + i * 0.024, 0.002 - i * 0.008, 0);
+          lace.rotation.x = Math.PI / 2;
+          g.add(lace);
+        }
         return g;
       };
       const makeHelmet = () => {
@@ -1615,18 +1665,26 @@
       rebuildBikeMesh();
 
       const t0 = terrain.sample(2);
+      const startY = t0.y + bike.wheelRadius;
+      let startTheta = Math.atan(t0.slope);
+      for (let iter = 0; iter < 2; iter++) {
+        const fx = 2.0 + bike.wheelbase * Math.cos(startTheta);
+        const fg = terrain.sample(fx);
+        const dy = (fg.y + bike.wheelRadius) - startY;
+        startTheta = Math.asin(Math.max(-0.98, Math.min(0.98, dy / bike.wheelbase)));
+      }
       state = {
-        x: 2.0, y: t0.y + bike.wheelRadius, vx: 7.2, vy: 7.2 * t0.slope,
-        theta: Math.atan(t0.slope), omega: 0, wheelSpin: 0,
+        x: 2.0, y: startY, vx: 0, vy: 0,
+        theta: startTheta, omega: 0, wheelSpin: 0,
         rx: 0, ry: -0.1, vrx: 0, vry: 0, brakeLevel: 0, suspComp: 0,
-        rearGrounded: true, airTime: 0, phase: "rollin",
+        rearGrounded: true, airTime: 0, phase: "ready",
         manualStartX: 0, manualDist: 0, maxSpeedKmh: 0, airCount: 0, comWorldX: 0.4,
       };
       populateWorldAhead(state.x);
       updateTrailMarkers();
       gameOverModal.classList.remove("show");
       statusBanner.style.opacity = "1";
-      statusBanner.textContent = "Dra bakover for å starte manualen!";
+      statusBanner.textContent = "Trykk / dra bakover for å starte! 🚵";
       hudDist.className = "dist-big waiting";
       hudDist.textContent = "0.0 m";
       const bestStart = Math.max(loadBests()[currentBikeKey] || 0, globalLeaderboard[0] ? Number(globalLeaderboard[0].score) : 0);
@@ -1680,6 +1738,20 @@
         if (ky !== 0) input.ryTarget = Math.max(-1, Math.min(1, input.ryTarget + ky * rate * dt));
         else input.ryTarget *= Math.pow(0.02, dt);
         updatePadVisual(input.rxTarget, input.ryTarget);
+      }
+
+      if (state.phase === "ready") {
+        state.rx += (input.rxTarget - state.rx) * Math.min(1, 20.0 * dt);
+        state.ry += (input.ryTarget - state.ry) * Math.min(1, 20.0 * dt);
+        if (input.rxTarget < -0.14 || input.keys.left) {
+          const tStart = terrain.sample(state.x);
+          const sAng = Math.atan(tStart.slope);
+          state.vx = 7.4 * Math.cos(sAng);
+          state.vy = 7.4 * Math.sin(sAng);
+          state.phase = "rollin";
+          statusBanner.textContent = "Hold balansen!";
+        }
+        return;
       }
 
       if (state.phase === "failed") {
