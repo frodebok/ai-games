@@ -1421,37 +1421,37 @@
       const lowerMat = isTrail ? matFoxOrange : matFork;
       const stanchionMat = (isTrail || isXco) ? matKashima : matGold;
 
-      // Trek Top Fuel style full-suspension rear triangle for Trail, classic triangle for XCO/Dirt
+      // Trek Fuel / Top Fuel style full-suspension rear triangle with vertical Fox Factory shock anchored down by the BB!
       if (isTrail) {
         const mainPivot = [bb[0] + 0.018, bb[1] + 0.082, 0];
-        const rockerPivot = [seat[0] + 0.036, seat[1] - 0.105, 0];
-        const rockerRear = [seat[0] - 0.056, seat[1] - 0.045, 0];
-        const rockerFront = [seat[0] + 0.084, seat[1] - 0.040, 0];
-        const shockFront = [bb[0] + 0.335, bb[1] + 0.435, 0];
-        const shockMountTop = [shockFront[0] + 0.022, shockFront[1] + 0.088, 0];
+        const rockerPivot = [seat[0] + 0.028, seat[1] - 0.085, 0];
+        const rockerRear = [seat[0] - 0.056, seat[1] - 0.032, 0];
+        const rockerFront = [seat[0] + 0.095, seat[1] - 0.038, 0];
+        // Lower shock mount gusset right above the bottom bracket / lower down tube
+        const shockBot = [bb[0] + 0.088, bb[1] + 0.068, 0];
         const shockMid = [
-          shockFront[0] + (rockerFront[0] - shockFront[0]) * 0.52,
-          shockFront[1] + (rockerFront[1] - shockFront[1]) * 0.52,
+          rockerFront[0] + (shockBot[0] - rockerFront[0]) * 0.50,
+          rockerFront[1] + (shockBot[1] - rockerFront[1]) * 0.50,
           0
         ];
         const shockBandA = [
-          shockFront[0] + (rockerFront[0] - shockFront[0]) * 0.22,
-          shockFront[1] + (rockerFront[1] - shockFront[1]) * 0.22,
+          rockerFront[0] + (shockBot[0] - rockerFront[0]) * 0.22,
+          rockerFront[1] + (shockBot[1] - rockerFront[1]) * 0.22,
           0
         ];
         const shockBandB = [
-          shockFront[0] + (rockerFront[0] - shockFront[0]) * 0.30,
-          shockFront[1] + (rockerFront[1] - shockFront[1]) * 0.30,
+          rockerFront[0] + (shockBot[0] - rockerFront[0]) * 0.30,
+          rockerFront[1] + (shockBot[1] - rockerFront[1]) * 0.30,
           0
         ];
         const sagRingA = [
-          shockFront[0] + (rockerFront[0] - shockFront[0]) * 0.68,
-          shockFront[1] + (rockerFront[1] - shockFront[1]) * 0.68,
+          rockerFront[0] + (shockBot[0] - rockerFront[0]) * 0.68,
+          rockerFront[1] + (shockBot[1] - rockerFront[1]) * 0.68,
           0
         ];
         const sagRingB = [
-          shockFront[0] + (rockerFront[0] - shockFront[0]) * 0.72,
-          shockFront[1] + (rockerFront[1] - shockFront[1]) * 0.72,
+          rockerFront[0] + (shockBot[0] - rockerFront[0]) * 0.72,
+          rockerFront[1] + (shockBot[1] - rockerFront[1]) * 0.72,
           0
         ];
 
@@ -1468,23 +1468,23 @@
           makeTube([rockerPivot[0], rockerPivot[1], -0.032], [rockerFront[0], rockerFront[1], -0.032], 0.014, matDark),
           makeTube([rockerRear[0], rockerRear[1], 0.032], [rockerFront[0], rockerFront[1], 0.032], 0.012, matDark),
           makeTube([rockerRear[0], rockerRear[1], -0.032], [rockerFront[0], rockerFront[1], -0.032], 0.012, matDark),
-          // Underside top-tube shock mount clevis (Trek Top Fuel signature!)
-          makeTube(shockFront, shockMountTop, 0.018, matFrame),
-          // Fox Factory Float Rear Shock: Black EVOL air can + Orange decal ring + Kashima Gold shaft + sag O-ring!
-          makeTube(shockFront, shockMid, 0.028, matDark),
-          makeTube(shockBandA, shockBandB, 0.0295, matFoxOrange),
-          makeTube(shockMid, rockerFront, 0.016, matKashima),
-          makeTube(sagRingA, sagRingB, 0.019, matDark)
+          // Sturdy lower shock mount clevis anchored to the bottom bracket / down tube
+          makeTube(bb, shockBot, 0.020, matFrame),
+          // Vertical Fox Factory Float Rear Shock: Black EVOL air can + Orange band + Kashima Gold shaft + sag O-ring!
+          makeTube(rockerFront, shockMid, 0.029, matDark),
+          makeTube(shockBandA, shockBandB, 0.0305, matFoxOrange),
+          makeTube(shockMid, shockBot, 0.017, matKashima),
+          makeTube(sagRingA, sagRingB, 0.020, matDark)
         );
-        // Pivot hardware bolts + blue Fox lockout dial on front shock eyelet
-        for (const pt of [mainPivot, rockerPivot, rockerRear, rockerFront, shockFront]) {
+        // Pivot hardware bolts + blue Fox lockout dial on upper shock eyelet
+        for (const pt of [mainPivot, rockerPivot, rockerRear, rockerFront, shockBot]) {
           const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.088, 10), matRim);
           bolt.rotation.x = Math.PI / 2;
           bolt.position.set(pt[0], pt[1], 0);
           frameGroup.add(bolt);
         }
         const shockDial = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.018, 10), matFoxBlue);
-        shockDial.position.set(shockFront[0] - 0.035, shockFront[1] + 0.028, 0.026);
+        shockDial.position.set(rockerFront[0] + 0.022, rockerFront[1] - 0.032, 0.026);
         shockDial.rotation.x = Math.PI / 2;
         frameGroup.add(shockDial);
       } else {
@@ -1598,7 +1598,7 @@
         const bottleCap = new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.032, 0.034, 10), matDark);
         bottleCap.position.y = 0.092;
         bottleGroup.add(bottleBody, bottleCap);
-        bottleGroup.position.set(bb[0] + dtDx * 0.40 - Math.sin(dtAng) * 0.058, bb[1] + dtDy * 0.40 + Math.cos(dtAng) * 0.058, 0);
+        bottleGroup.position.set(bb[0] + dtDx * 0.56 - Math.sin(dtAng) * 0.056, bb[1] + dtDy * 0.56 + Math.cos(dtAng) * 0.056, 0);
         bottleGroup.rotation.z = dtAng - Math.PI / 2;
         frameGroup.add(bottleGroup);
       }
