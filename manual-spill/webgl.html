@@ -781,6 +781,114 @@
     const matMountain = new THREE.MeshStandardMaterial({ color: 0x35536b, roughness: 0.95, flatShading: true });
     const matSnow = new THREE.MeshStandardMaterial({ color: 0xedf6fa, roughness: 0.75, flatShading: true });
 
+    // Dynamic 50 m Biomes (smooth real-time color morphing with zero GC overhead!)
+    const BIOMES = [
+      {
+        name: "🌲 Alpindal",
+        sky: new THREE.Color(0x2c4f6b), fog: new THREE.Color(0x7c8f96), fogDensity: 0.0155,
+        hemiSky: new THREE.Color(0xffe9c2), hemiGnd: new THREE.Color(0x264234), hemiInt: 0.95,
+        sun: new THREE.Color(0xffdfb0), sunInt: 2.2, sunOrb: new THREE.Color(0xfff3c4), sunY: 32,
+        dirt: new THREE.Color(0x8f6642), grass: new THREE.Color(0x3b7a47),
+        pine: new THREE.Color(0x1e4d3b), pineL: new THREE.Color(0x2a664b),
+        rock: new THREE.Color(0x5d6b73), mtn: new THREE.Color(0x35536b), snow: new THREE.Color(0xedf6fa),
+      },
+      {
+        name: "🍁 Gylden Høst & Solnedgang",
+        sky: new THREE.Color(0x6e3548), fog: new THREE.Color(0xc4734d), fogDensity: 0.0165,
+        hemiSky: new THREE.Color(0xffc994), hemiGnd: new THREE.Color(0x4a2f1d), hemiInt: 0.95,
+        sun: new THREE.Color(0xffa959), sunInt: 2.35, sunOrb: new THREE.Color(0xffc978), sunY: 16,
+        dirt: new THREE.Color(0x9b5431), grass: new THREE.Color(0x7d6528),
+        pine: new THREE.Color(0xb0481e), pineL: new THREE.Color(0xd97a20),
+        rock: new THREE.Color(0x6b5752), mtn: new THREE.Color(0x5b3d4f), snow: new THREE.Color(0xffe1cc),
+      },
+      {
+        name: "🏜️ Utah Red Rock",
+        sky: new THREE.Color(0x4b77a3), fog: new THREE.Color(0xd4956a), fogDensity: 0.0145,
+        hemiSky: new THREE.Color(0xffe4bd), hemiGnd: new THREE.Color(0x6e3a22), hemiInt: 1.0,
+        sun: new THREE.Color(0xffe0ad), sunInt: 2.45, sunOrb: new THREE.Color(0xfff1c9), sunY: 36,
+        dirt: new THREE.Color(0xc77746), grass: new THREE.Color(0xb05431),
+        pine: new THREE.Color(0x4a633d), pineL: new THREE.Color(0x67804f),
+        rock: new THREE.Color(0x8c4730), mtn: new THREE.Color(0x8f3f26), snow: new THREE.Color(0xe3b891),
+      },
+      {
+        name: "❄️ Isbre & Høyfjell",
+        sky: new THREE.Color(0x3a648c), fog: new THREE.Color(0xb8d7eb), fogDensity: 0.016,
+        hemiSky: new THREE.Color(0xe6f4ff), hemiGnd: new THREE.Color(0x567387), hemiInt: 1.05,
+        sun: new THREE.Color(0xeef7ff), sunInt: 2.3, sunOrb: new THREE.Color(0xffffff), sunY: 28,
+        dirt: new THREE.Color(0x5b6c7a), grass: new THREE.Color(0xd7e7f2),
+        pine: new THREE.Color(0x285654), pineL: new THREE.Color(0x477d78),
+        rock: new THREE.Color(0x6c7f8f), mtn: new THREE.Color(0x5a7b96), snow: new THREE.Color(0xf7fcff),
+      },
+      {
+        name: "🌌 Nordlys-natt",
+        sky: new THREE.Color(0x0b182b), fog: new THREE.Color(0x133b48), fogDensity: 0.0175,
+        hemiSky: new THREE.Color(0x5ce8c9), hemiGnd: new THREE.Color(0x0f222d), hemiInt: 0.85,
+        sun: new THREE.Color(0x9ee8ff), sunInt: 1.75, sunOrb: new THREE.Color(0x80ffe2), sunY: 24,
+        dirt: new THREE.Color(0x3b4a57), grass: new THREE.Color(0x183836),
+        pine: new THREE.Color(0x0e2c2a), pineL: new THREE.Color(0x194742),
+        rock: new THREE.Color(0x2b3d4a), mtn: new THREE.Color(0x162d40), snow: new THREE.Color(0x9be6e0),
+      },
+    ];
+    let currentBiomeIdx = 0;
+    let currentSunY = BIOMES[0].sunY;
+    let biomeToastTimer = null;
+
+    function applyBiomeImmediate(idx) {
+      const b = BIOMES[idx % BIOMES.length];
+      currentBiomeIdx = idx;
+      currentSunY = b.sunY;
+      scene.background.copy(b.sky);
+      scene.fog.color.copy(b.fog);
+      scene.fog.density = b.fogDensity;
+      hemiLight.color.copy(b.hemiSky);
+      hemiLight.groundColor.copy(b.hemiGnd);
+      hemiLight.intensity = b.hemiInt;
+      sunLight.color.copy(b.sun);
+      sunLight.intensity = b.sunInt;
+      sunMesh.material.color.copy(b.sunOrb);
+      matDirt.color.copy(b.dirt);
+      matGrass.color.copy(b.grass);
+      matPine.color.copy(b.pine);
+      matPineLight.color.copy(b.pineL);
+      matRock.color.copy(b.rock);
+      matMountain.color.copy(b.mtn);
+      matSnow.color.copy(b.snow);
+      if (biomeToastTimer) { clearTimeout(biomeToastTimer); biomeToastTimer = null; }
+    }
+
+    function updateBiome(dt) {
+      const targetIdx = state.phase === "manual" ? Math.floor(state.manualDist / 50) : 0;
+      if (targetIdx !== currentBiomeIdx && state.phase === "manual") {
+        currentBiomeIdx = targetIdx;
+        const b = BIOMES[targetIdx % BIOMES.length];
+        statusBanner.textContent = `${targetIdx * 50} m · ${b.name}`;
+        statusBanner.style.opacity = "1";
+        if (biomeToastTimer) clearTimeout(biomeToastTimer);
+        biomeToastTimer = setTimeout(() => {
+          if (state.phase === "manual") statusBanner.style.opacity = "0";
+        }, 2500);
+      }
+      const b = BIOMES[currentBiomeIdx % BIOMES.length];
+      const t = Math.min(1, dt * 1.45);
+      scene.background.lerp(b.sky, t);
+      scene.fog.color.lerp(b.fog, t);
+      scene.fog.density += (b.fogDensity - scene.fog.density) * t;
+      hemiLight.color.lerp(b.hemiSky, t);
+      hemiLight.groundColor.lerp(b.hemiGnd, t);
+      hemiLight.intensity += (b.hemiInt - hemiLight.intensity) * t;
+      sunLight.color.lerp(b.sun, t);
+      sunLight.intensity += (b.sunInt - sunLight.intensity) * t;
+      sunMesh.material.color.lerp(b.sunOrb, t);
+      currentSunY += (b.sunY - currentSunY) * t;
+      matDirt.color.lerp(b.dirt, t);
+      matGrass.color.lerp(b.grass, t);
+      matPine.color.lerp(b.pine, t);
+      matPineLight.color.lerp(b.pineL, t);
+      matRock.color.lerp(b.rock, t);
+      matMountain.color.lerp(b.mtn, t);
+      matSnow.color.lerp(b.snow, t);
+    }
+
     let builtTerrainX = -8;
     const matPBFlag = new THREE.MeshStandardMaterial({ color: 0xffd166, emissive: 0x664400, roughness: 0.35 });
     const matWRFlag = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0c4a6e, roughness: 0.3 });
@@ -1926,6 +2034,7 @@
         dustPool[i].mesh.visible = false;
       }
       builtTerrainX = -8; builtPropX = -6; builtMtnX = -40;
+      applyBiomeImmediate(0);
       rebuildBikeMesh();
 
       const t0 = terrain.sample(2);
@@ -2175,10 +2284,11 @@
       camera.position.lerp(_targetCamPos, 0.12);
       camera.lookAt(lookX + 0.6, state.y + 0.55, -0.5);
 
-      // Follow sunlight & sun sphere with rider
-      sunLight.position.set(state.x + 14, state.y + 22, 12);
+      // Smooth 50 m biome transition + Follow sunlight & sun sphere with rider
+      updateBiome(dt);
+      sunLight.position.set(state.x + 14, state.y + Math.max(12, currentSunY * 0.7), 12);
       sunLight.target.position.set(state.x + 2, state.y, 0);
-      sunMesh.position.set(state.x + 70, state.y + 32, -85);
+      sunMesh.position.set(state.x + 70, state.y + currentSunY, -85);
 
       // Update minimal HUD + PB countdown + animated Speedometer arc + subtle speed FOV
       brakeFill.style.height = `${Math.round(state.brakeLevel * 100)}%`;
