@@ -147,16 +147,58 @@
     .modal-overlay.show { display: flex; }
     .modal-card {
       background: #13222b; border: 1px solid rgba(255, 122, 51, 0.45);
-      border-radius: 20px; padding: 22px 24px; max-width: 380px; width: 100%; text-align: center;
-      box-shadow: 0 22px 60px rgba(0,0,0,0.55);
+      border-radius: 20px; padding: 20px 22px; max-width: 400px; width: 100%; text-align: center;
+      box-shadow: 0 22px 60px rgba(0,0,0,0.55); max-height: 90vh; overflow-y: auto;
     }
-    .modal-card h2 { margin: 0 0 4px; font-size: 1.45rem; color: var(--accent); }
-    .modal-dist { font-size: 2.6rem; font-weight: 900; color: var(--green); font-variant-numeric: tabular-nums; margin: 6px 0; }
-    .modal-stats { font-size: 0.88rem; color: var(--muted); line-height: 1.5; margin-bottom: 16px; }
+    .modal-card h2 { margin: 0 0 4px; font-size: 1.4rem; color: var(--accent); }
+    .modal-dist { font-size: 2.5rem; font-weight: 900; color: var(--green); font-variant-numeric: tabular-nums; margin: 4px 0; }
+    .modal-stats { font-size: 0.86rem; color: var(--muted); line-height: 1.45; margin-bottom: 12px; }
     .modal-stats strong { color: #fff; }
+    .lb-form {
+      display: flex; gap: 8px; margin: 10px 0 8px;
+    }
+    .lb-input {
+      flex: 1; min-width: 0; background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.22); border-radius: 10px;
+      padding: 9px 11px; color: #fff; font-size: 0.92rem; font-weight: 600; outline: none;
+    }
+    .lb-input:focus { border-color: var(--accent); }
+    .lb-submit {
+      background: linear-gradient(135deg, #2ecc71, #1f9d55); color: #081810;
+      border: none; border-radius: 10px; padding: 9px 13px; font-size: 0.86rem;
+      font-weight: 800; cursor: pointer; white-space: nowrap;
+    }
+    .lb-submit:disabled { opacity: 0.55; cursor: default; }
+    .lb-status { font-size: 0.78rem; min-height: 1.1em; margin-bottom: 8px; color: var(--green); }
+    .lb-box {
+      background: rgba(8, 16, 22, 0.65); border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 12px; padding: 10px 12px; margin-bottom: 14px; text-align: left;
+    }
+    .lb-title {
+      font-size: 0.74rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase;
+      color: var(--muted); margin-bottom: 6px; display: flex; justify-content: space-between;
+    }
+    .lb-list { display: flex; flex-direction: column; gap: 4px; }
+    .lb-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      font-size: 0.84rem; padding: 4px 6px; border-radius: 7px;
+      background: rgba(255,255,255,0.03);
+    }
+    .lb-row.top1 { background: rgba(255, 209, 102, 0.14); color: #ffd166; font-weight: 700; }
+    .lb-rank { width: 22px; font-weight: 800; color: var(--muted); flex-shrink: 0; }
+    .lb-row.top1 .lb-rank { color: #ffd166; }
+    .lb-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .lb-meta { font-size: 0.72rem; color: var(--muted); flex-shrink: 0; }
+    .lb-score { font-weight: 800; font-variant-numeric: tabular-nums; color: var(--green); flex-shrink: 0; }
+    .lb-empty { font-size: 0.8rem; color: var(--muted); text-align: center; padding: 6px 0; }
     .btn-go {
       width: 100%; background: linear-gradient(135deg, #ff8b3d, #ff5e2b); color: #fff;
       border: none; border-radius: 13px; padding: 13px 18px; font-size: 1rem; font-weight: 800; cursor: pointer;
+    }
+    .btn-secondary {
+      width: 100%; background: rgba(255,255,255,0.1); color: #fff;
+      border: 1px solid rgba(255,255,255,0.18); border-radius: 12px;
+      padding: 10px 16px; font-size: 0.92rem; font-weight: 700; cursor: pointer;
     }
     .desktop-hint {
       position: fixed; bottom: 8px; left: 50%; transform: translateX(-50%);
@@ -193,6 +235,7 @@
       <button class="pill-btn active" data-bike="trail">🚵 Stisykkel</button>
       <button class="pill-btn" data-bike="xco">⚡ XCO</button>
       <button class="pill-btn" data-bike="dirt">🔥 Dirt</button>
+      <button class="pill-btn" id="btnLeaderboard" title="Felles toppliste">🏆</button>
       <button class="pill-btn active" id="btnMusic" title="Slå av/på rockemusikk (M)">🎸</button>
       <button class="pill-btn" id="btnRestart">↻</button>
     </div>
@@ -233,12 +276,34 @@
       <h2 id="modalTitle">Forhjulet tok nedi!</h2>
       <div class="modal-dist" id="modalDist">0.0 m</div>
       <div class="modal-stats" id="modalStats"></div>
+      <div class="lb-form" id="lbForm">
+        <input class="lb-input" id="lbNameInput" type="text" maxlength="24" placeholder="Ditt navn..." autocomplete="nickname" />
+        <button class="lb-submit" id="lbSubmitBtn" type="button">Lagre 🏆</button>
+      </div>
+      <div class="lb-status" id="lbStatus"></div>
+      <div class="lb-box">
+        <div class="lb-title"><span>🌍 Felles toppliste (Topp 5)</span><span id="lbOnlineTag">Supabase</span></div>
+        <div class="lb-list" id="modalLbList"><div class="lb-empty">Laster toppliste...</div></div>
+      </div>
       <button class="btn-go" id="btnRetryModal">Kjør igjen (Enter / Trykk)</button>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="leaderboardModal">
+    <div class="modal-card">
+      <h2>🏆 Felles Toppliste</h2>
+      <div class="modal-stats" style="margin-bottom:10px;">MANUAL! 3D · Beste distanser på tvers av alle spillere</div>
+      <div class="lb-box">
+        <div class="lb-title"><span>Topp 10</span><span>Distanse</span></div>
+        <div class="lb-list" id="fullLbList"><div class="lb-empty">Laster toppliste...</div></div>
+      </div>
+      <button class="btn-secondary" id="btnCloseLb">Lukk</button>
     </div>
   </div>
 
   <script type="module">
     import * as THREE from "https://unpkg.com/three@0.170.0/build/three.module.js";
+    import { fetchLeaderboard, submitScore, getPlayerName } from "../shared/highscores.js";
 
     // =========================================================================
     // AUDIO SYNTH
@@ -636,44 +701,53 @@
 
     let builtTerrainX = -8;
     const matPBFlag = new THREE.MeshStandardMaterial({ color: 0xffd166, emissive: 0x664400, roughness: 0.35 });
+    const matWRFlag = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0c4a6e, roughness: 0.3 });
     const matPost = new THREE.MeshStandardMaterial({ color: 0x6e4a2e, roughness: 0.9 });
     let nextMarkerDist = 25;
     let pbMarkerPlaced = false;
+    let wrMarkerPlaced = false;
     let pbBeatenAnnounced = false;
+    let globalLeaderboard = [];
 
     function makeSignTexture(text, bgColor, textColor) {
       const c = document.createElement("canvas");
-      c.width = 192; c.height = 80;
+      c.width = 256; c.height = 80;
       const g = c.getContext("2d");
       g.fillStyle = bgColor;
-      g.beginPath(); g.roundRect(4, 4, 184, 72, 14); g.fill();
+      g.beginPath(); g.roundRect(4, 4, 248, 72, 14); g.fill();
       g.strokeStyle = "rgba(255,255,255,0.45)"; g.lineWidth = 4; g.stroke();
       g.fillStyle = textColor;
-      g.font = "900 34px -apple-system, sans-serif";
+      const fontSize = text.length > 14 ? 22 : text.length > 10 ? 27 : 34;
+      g.font = `900 ${fontSize}px -apple-system, sans-serif`;
       g.textAlign = "center"; g.textBaseline = "middle";
-      g.fillText(text, 96, 42);
+      g.fillText(text, 128, 42);
       const tex = new THREE.CanvasTexture(c);
       tex.needsUpdate = true;
       return tex;
     }
 
-    function placeTrailMarker(wx, label, isPB = false) {
+    function placeTrailMarker(wx, label, style = "dist") {
       const y = terrain.sample(wx).y;
       const g = new THREE.Group();
-      const postH = isPB ? 2.6 : 1.7;
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, postH, 6), isPB ? matPBFlag : matPost);
+      const isGate = style === "pb" || style === "wr";
+      const isWR = style === "wr";
+      const postH = isWR ? 2.9 : isGate ? 2.6 : 1.7;
+      const flagMat = isWR ? matWRFlag : matPBFlag;
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, postH, 6), isGate ? flagMat : matPost);
       post.position.y = postH * 0.5; post.castShadow = true; g.add(post);
 
-      const tex = makeSignTexture(label, isPB ? "#ffd166" : "#152530", isPB ? "#1a1102" : "#f0f7f6");
+      const bg = isWR ? "#38bdf8" : isGate ? "#ffd166" : "#152530";
+      const fg = isGate ? "#0b141c" : "#f0f7f6";
+      const tex = makeSignTexture(label, bg, fg);
       const signMat = new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide });
-      const sign = new THREE.Mesh(new THREE.PlaneGeometry(isPB ? 1.45 : 0.95, isPB ? 0.56 : 0.40), signMat);
+      const sign = new THREE.Mesh(new THREE.PlaneGeometry(isWR ? 1.85 : isGate ? 1.45 : 0.95, isGate ? 0.56 : 0.40), signMat);
       sign.position.set(0, postH + 0.18, 0.04);
       g.add(sign);
 
-      if (isPB) {
-        const post2 = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, postH, 6), matPBFlag);
+      if (isGate) {
+        const post2 = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, postH, 6), flagMat);
         post2.position.set(0, postH * 0.5, 2.5); g.add(post2);
-        const banner = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.22, 2.55), matPBFlag);
+        const banner = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.22, 2.55), flagMat);
         banner.position.set(0, postH - 0.12, 1.25); g.add(banner);
         g.position.set(wx, y, -1.25);
       } else {
@@ -687,13 +761,27 @@
     function updateTrailMarkers() {
       if (state.phase === "rollin") return;
       while (state.manualStartX + nextMarkerDist < state.x + 65) {
-        placeTrailMarker(state.manualStartX + nextMarkerDist, `${nextMarkerDist} m`, false);
+        placeTrailMarker(state.manualStartX + nextMarkerDist, `${nextMarkerDist} m`, "dist");
         nextMarkerDist += 25;
       }
       const best = loadBests()[currentBikeKey] || 0;
+      const topWR = globalLeaderboard[0] ? Number(globalLeaderboard[0].score) : 0;
+      const wrDiffers = topWR > 5 && Math.abs(topWR - best) > 1.2;
+
       if (!pbMarkerPlaced && best > 5 && state.manualStartX + best < state.x + 70) {
         pbMarkerPlaced = true;
-        placeTrailMarker(state.manualStartX + best, `PB ${best.toFixed(1)}m`, true);
+        if (!wrDiffers && topWR > 5 && Math.abs(topWR - best) <= 1.2) {
+          wrMarkerPlaced = true;
+          const wrName = (globalLeaderboard[0].player_name || "").slice(0, 10);
+          placeTrailMarker(state.manualStartX + topWR, `👑 ${wrName} ${topWR.toFixed(1)}m`, "wr");
+        } else {
+          placeTrailMarker(state.manualStartX + best, `PB ${best.toFixed(1)}m`, "pb");
+        }
+      }
+      if (!wrMarkerPlaced && topWR > 5 && state.manualStartX + topWR < state.x + 70) {
+        wrMarkerPlaced = true;
+        const wrName = (globalLeaderboard[0].player_name || "").slice(0, 10);
+        placeTrailMarker(state.manualStartX + topWR, `👑 ${wrName} ${topWR.toFixed(1)}m`, "wr");
       }
     }
     let builtPropX = -6;
@@ -1300,9 +1388,107 @@
     const brakeBtn = document.getElementById("brakeBtn");
     const brakeFill = document.getElementById("brakeFill");
     const gameOverModal = document.getElementById("gameOverModal");
+    const leaderboardModal = document.getElementById("leaderboardModal");
     const modalTitle = document.getElementById("modalTitle");
     const modalDist = document.getElementById("modalDist");
     const modalStats = document.getElementById("modalStats");
+    const lbForm = document.getElementById("lbForm");
+    const lbNameInput = document.getElementById("lbNameInput");
+    const lbSubmitBtn = document.getElementById("lbSubmitBtn");
+    const lbStatus = document.getElementById("lbStatus");
+    const modalLbList = document.getElementById("modalLbList");
+    const fullLbList = document.getElementById("fullLbList");
+    const GAME_ID = "manual-3d";
+    let scoreSubmittedThisRun = false;
+
+    lbNameInput.value = getPlayerName();
+
+    function renderLeaderboardInto(el, rows, maxRows) {
+      el.textContent = "";
+      if (!rows || rows.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "lb-empty";
+        empty.textContent = "Ingen rekorder ennå — bli den første! 🏆";
+        el.appendChild(empty);
+        return;
+      }
+      const slice = rows.slice(0, maxRows);
+      slice.forEach((row, idx) => {
+        const r = document.createElement("div");
+        r.className = "lb-row" + (idx === 0 ? " top1" : "");
+        const rank = document.createElement("span");
+        rank.className = "lb-rank";
+        rank.textContent = idx === 0 ? "👑" : `#${idx + 1}`;
+        const name = document.createElement("span");
+        name.className = "lb-name";
+        name.textContent = row.player_name || "Ukjent";
+        const meta = document.createElement("span");
+        meta.className = "lb-meta";
+        const bikeTag = row.meta?.bike && BIKES[row.meta.bike] ? BIKES[row.meta.bike].name : "";
+        meta.textContent = bikeTag;
+        const score = document.createElement("span");
+        score.className = "lb-score";
+        score.textContent = `${Number(row.score).toFixed(1)} m`;
+        r.append(rank, name, meta, score);
+        el.appendChild(r);
+      });
+    }
+
+    async function refreshLeaderboard() {
+      const { data, error } = await fetchLeaderboard(GAME_ID, { limit: 10 });
+      if (!error) {
+        globalLeaderboard = data;
+      }
+      renderLeaderboardInto(modalLbList, globalLeaderboard, 5);
+      renderLeaderboardInto(fullLbList, globalLeaderboard, 10);
+    }
+
+    async function handleScoreSubmit() {
+      if (scoreSubmittedThisRun) return;
+      const name = lbNameInput.value.trim();
+      if (!name) {
+        lbStatus.style.color = "#ff8585";
+        lbStatus.textContent = "Skriv inn navnet ditt først.";
+        lbNameInput.focus();
+        return;
+      }
+      lbSubmitBtn.disabled = true;
+      lbStatus.style.color = "var(--muted)";
+      lbStatus.textContent = "Lagrer til topplisten...";
+      const res = await submitScore(GAME_ID, name, state.manualDist, {
+        bike: currentBikeKey,
+        max_speed: Math.round(state.maxSpeedKmh),
+        air_count: state.airCount,
+      });
+      if (res.ok) {
+        scoreSubmittedThisRun = true;
+        lbSubmitBtn.textContent = "Lagret ✓";
+        lbStatus.style.color = "var(--green)";
+        lbStatus.textContent = "Rekorden er lagret på felles toppliste! 🎉";
+        await refreshLeaderboard();
+      } else {
+        lbSubmitBtn.disabled = false;
+        lbStatus.style.color = "#ff8585";
+        lbStatus.textContent = res.error || "Kunne ikke lagre.";
+      }
+    }
+
+    lbSubmitBtn.addEventListener("click", handleScoreSubmit);
+    lbNameInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); handleScoreSubmit(); }
+    });
+    document.getElementById("btnLeaderboard").addEventListener("click", (e) => {
+      e.target.blur();
+      leaderboardModal.classList.add("show");
+      refreshLeaderboard();
+    });
+    document.getElementById("btnCloseLb").addEventListener("click", () => {
+      leaderboardModal.classList.remove("show");
+    });
+    leaderboardModal.addEventListener("click", (e) => {
+      if (e.target === leaderboardModal) leaderboardModal.classList.remove("show");
+    });
+    refreshLeaderboard();
 
     let currentBikeKey = "trail";
     let bike = BIKES[currentBikeKey];
@@ -1344,6 +1530,7 @@
     brakeBtn.addEventListener("pointerup", endBrake); brakeBtn.addEventListener("pointercancel", endBrake);
 
     window.addEventListener("keydown", (e) => {
+      if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
       if (["Space","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.code)) e.preventDefault();
       audio.init();
       if (e.code === "ArrowLeft" || e.code === "KeyA") input.keys.left = true;
@@ -1392,7 +1579,9 @@
       spawnedChunks.length = 0;
       nextMarkerDist = 25;
       pbMarkerPlaced = false;
+      wrMarkerPlaced = false;
       pbBeatenAnnounced = false;
+      scoreSubmittedThisRun = false;
       for (let i = 0; i < dustPool.length; i++) {
         dustPool[i].active = false;
         dustPool[i].mesh.visible = false;
@@ -1431,7 +1620,17 @@
       hudBest.textContent = `${best.toFixed(1)} m`;
       modalTitle.textContent = isNew ? "NY 3D-REKORD! 🏆" : reason;
       modalDist.textContent = `${d.toFixed(1)} m`;
-      modalStats.innerHTML = `Sykkel: <strong>${bike.name}</strong><br/>Toppfart: <strong>${Math.round(state.maxSpeedKmh)} km/t</strong> · Hopp landet: <strong>${state.airCount}</strong><br/>Rekord: <strong>${best.toFixed(1)} m</strong>`;
+      modalStats.innerHTML = `Sykkel: <strong>${bike.name}</strong><br/>Toppfart: <strong>${Math.round(state.maxSpeedKmh)} km/t</strong> · Hopp landet: <strong>${state.airCount}</strong><br/>Din rekord: <strong>${best.toFixed(1)} m</strong>`;
+      if (d >= 3.0) {
+        lbForm.style.display = "flex";
+        lbSubmitBtn.disabled = false;
+        lbSubmitBtn.textContent = "Lagre 🏆";
+        lbStatus.textContent = "";
+      } else {
+        lbForm.style.display = "none";
+        lbStatus.textContent = "";
+      }
+      refreshLeaderboard();
       setTimeout(() => gameOverModal.classList.add("show"), 350);
     }
 
