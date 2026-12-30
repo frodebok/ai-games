@@ -2261,9 +2261,12 @@
         x: 2.0, y: startY, vx: 0, vy: 0,
         theta: startTheta, omega: 0, wheelSpin: 0,
         rx: 0, ry: -0.1, vrx: 0, vry: 0, brakeLevel: 0, suspComp: 0,
-        rearGrounded: true, airTime: 0, phase: "ready",
+        rearGrounded: true, airTime: 0, phase: "ready", launchGrace: 0,
         manualStartX: 0, manualDist: 0, maxSpeedKmh: 0, airCount: 0, comWorldX: 0.4,
       };
+      camLead = 2.2;
+      camera.position.set(state.x + camLead - 0.8, state.y + 2.3, 10.6);
+      camera.lookAt(state.x + camLead + 0.6, state.y + 0.55, -0.5);
       populateWorldAhead(state.x);
       updateTrailMarkers();
       gameOverModal.classList.remove("show");
@@ -2323,9 +2326,9 @@
           const sAng = Math.atan(tStart.slope);
           state.vx = 7.4 * Math.cos(sAng);
           state.vy = 7.4 * Math.sin(sAng);
-          // Launch straight into manual from exact start line (no coasting/roll-in loophole!)
-          state.theta += 0.22;
-          state.omega = 0.95;
+          // Smooth natural manual pop from exact start line (no snap, no roll-in coasting!)
+          state.omega = 1.65;
+          state.launchGrace = 0.20;
           state.phase = "manual";
           state.manualStartX = state.x;
           audio.start();
@@ -2433,6 +2436,7 @@
       let frontG = terrain.sample(frontX);
       let clearance = (frontY - bike.wheelRadius) - frontG.y;
 
+      if (state.launchGrace > 0) state.launchGrace = Math.max(0, state.launchGrace - dt);
       if (clearance <= 0) {
         for (let iter = 0; iter < 2; iter++) {
           frontX = state.x + bike.wheelbase * Math.cos(state.theta);
@@ -2442,7 +2446,7 @@
           if (state.theta < targetTheta) state.theta = targetTheta;
         }
         if (state.omega < 0) state.omega = 0;
-        if (state.phase === "manual") { triggerFail("Forhjulet tok nedi!"); return; }
+        if (state.phase === "manual" && state.launchGrace <= 0) { triggerFail("Forhjulet tok nedi!"); return; }
       } else if (state.phase === "rollin" && clearance > 0.14 && state.rearGrounded) {
         state.phase = "manual"; state.manualStartX = state.x; audio.start();
         statusBanner.style.opacity = "0"; hudDist.className = "dist-big";
@@ -2478,6 +2482,7 @@
     let last = performance.now(), acc = 0;
     const FIXED_DT = 1 / 120;
     const _targetCamPos = new THREE.Vector3();
+    let camLead = 2.2;
 
     function animate(now) {
       const dt = Math.min(0.04, (now - last) / 1000);
@@ -2495,8 +2500,10 @@
       rearWheelMesh.userData.rotor.material = state.brakeLevel > 0.1 ? matRotorHot : matRotor;
       updateRider3D();
 
-      // Dynamic 3/4 side-angle 3D camera (shows depth of forest & trail!)
-      const lookX = state.x + Math.min(4.6, state.vx * 0.32);
+      // Dynamic 3/4 side-angle 3D camera (steady forward framing from start — zero launch jump!)
+      const targetLead = 2.2 + Math.min(2.4, Math.max(0, state.vx - 7.0) * 0.25);
+      camLead += (targetLead - camLead) * Math.min(1, dt * 4.5);
+      const lookX = state.x + camLead;
       _targetCamPos.set(lookX - 0.8, state.y + 2.3, 10.6);
       camera.position.lerp(_targetCamPos, 0.12);
       camera.lookAt(lookX + 0.6, state.y + 0.55, -0.5);
