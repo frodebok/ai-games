@@ -1148,16 +1148,16 @@
 
     function makeSignTexture(text, bgColor, textColor) {
       const c = document.createElement("canvas");
-      c.width = 256; c.height = 80;
+      c.width = 320; c.height = 112;
       const g = c.getContext("2d");
       g.fillStyle = bgColor;
-      g.beginPath(); g.roundRect(4, 4, 248, 72, 14); g.fill();
-      g.strokeStyle = "rgba(255,255,255,0.45)"; g.lineWidth = 4; g.stroke();
+      g.beginPath(); g.roundRect(5, 5, 310, 102, 18); g.fill();
+      g.strokeStyle = "rgba(255,255,255,0.6)"; g.lineWidth = 5; g.stroke();
       g.fillStyle = textColor;
-      const fontSize = text.length > 14 ? 22 : text.length > 10 ? 27 : 34;
+      const fontSize = text.length > 14 ? 30 : text.length > 10 ? 38 : 52;
       g.font = `900 ${fontSize}px -apple-system, sans-serif`;
       g.textAlign = "center"; g.textBaseline = "middle";
-      g.fillText(text, 128, 42);
+      g.fillText(text, 160, 58);
       const tex = new THREE.CanvasTexture(c);
       tex.needsUpdate = true;
       return tex;
@@ -1168,17 +1168,17 @@
       const g = new THREE.Group();
       const isGate = style === "pb" || style === "wr";
       const isWR = style === "wr";
-      const postH = isWR ? 2.9 : isGate ? 2.6 : 1.7;
+      const postH = isWR ? 3.05 : isGate ? 2.75 : 2.05;
       const flagMat = isWR ? matWRFlag : matPBFlag;
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, postH, 6), isGate ? flagMat : matPost);
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, postH, 6), isGate ? flagMat : matPost);
       post.position.y = postH * 0.5; post.castShadow = true; g.add(post);
 
       const bg = isWR ? "#38bdf8" : isGate ? "#ffd166" : "#152530";
       const fg = isGate ? "#0b141c" : "#f0f7f6";
       const tex = makeSignTexture(label, bg, fg);
       const signMat = new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide });
-      const sign = new THREE.Mesh(new THREE.PlaneGeometry(isWR ? 1.85 : isGate ? 1.45 : 0.95, isGate ? 0.56 : 0.40), signMat);
-      sign.position.set(0, postH + 0.18, 0.04);
+      const sign = new THREE.Mesh(new THREE.PlaneGeometry(isWR ? 2.25 : isGate ? 1.85 : 1.55, isGate ? 0.78 : 0.66), signMat);
+      sign.position.set(0, postH + 0.28, 0.05);
       g.add(sign);
 
       if (isGate) {
