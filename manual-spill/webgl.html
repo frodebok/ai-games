@@ -774,8 +774,114 @@
     const worldGroup = new THREE.Group();
     scene.add(worldGroup);
 
-    const matDirt = new THREE.MeshStandardMaterial({ color: 0x8f6642, roughness: 0.92, flatShading: true });
-    const matGrass = new THREE.MeshStandardMaterial({ color: 0x3b7a47, roughness: 0.88, flatShading: true });
+    // Procedural seamless canvas textures for singletrack dirt & hillside meadow/tundra
+    // Neutral-light luminance so all 5 biome color morphs tint them richly!
+    function makeTrailTexture() {
+      const c = document.createElement("canvas");
+      c.width = 256; c.height = 256;
+      const g = c.getContext("2d");
+      // Base packed trail luminance
+      g.fillStyle = "#e6e0d8";
+      g.fillRect(0, 0, 256, 256);
+
+      // Subtle darker gritty edges + worn center bike tire track ruts (along X = U)
+      const edgeGrad = g.createLinearGradient(0, 0, 0, 256);
+      edgeGrad.addColorStop(0.0, "rgba(60, 48, 38, 0.38)");
+      edgeGrad.addColorStop(0.14, "rgba(90, 75, 62, 0.10)");
+      edgeGrad.addColorStop(0.42, "rgba(255, 250, 242, 0.14)");
+      edgeGrad.addColorStop(0.50, "rgba(75, 62, 50, 0.22)"); // subtle tire rut
+      edgeGrad.addColorStop(0.58, "rgba(255, 250, 242, 0.12)");
+      edgeGrad.addColorStop(0.86, "rgba(90, 75, 62, 0.10)");
+      edgeGrad.addColorStop(1.0, "rgba(60, 48, 38, 0.38)");
+      g.fillStyle = edgeGrad;
+      g.fillRect(0, 0, 256, 256);
+
+      // Fine gravel / soil grain + tiny pebbles (deterministic PRNG for seamless tiling)
+      let seed = 4219;
+      const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+      for (let i = 0; i < 1600; i++) {
+        const x = rnd() * 256, y = rnd() * 256;
+        const r = 0.8 + rnd() * 2.2;
+        const v = Math.floor(155 + rnd() * 85);
+        g.fillStyle = `rgba(${v}, ${v - 6}, ${v - 12}, ${0.22 + rnd() * 0.28})`;
+        g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+      }
+      // Distinct small trail pebbles & occasional transverse root streaks
+      for (let i = 0; i < 95; i++) {
+        const x = rnd() * 256, y = 16 + rnd() * 224;
+        const rx = 2.0 + rnd() * 3.8, ry = 1.4 + rnd() * 2.6;
+        const dark = rnd() > 0.45;
+        g.fillStyle = dark ? "rgba(70, 58, 48, 0.42)" : "rgba(248, 244, 236, 0.45)";
+        g.beginPath(); g.ellipse(x, y, rx, ry, rnd() * Math.PI, 0, Math.PI * 2); g.fill();
+      }
+      for (let i = 0; i < 7; i++) {
+        const x = rnd() * 256, y = 24 + rnd() * 208;
+        g.strokeStyle = "rgba(85, 62, 42, 0.35)";
+        g.lineWidth = 2.2 + rnd() * 1.8;
+        g.beginPath();
+        g.moveTo(x - 6, y - 28);
+        g.quadraticCurveTo(x + 6, y, x - 4, y + 32);
+        g.stroke();
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+      return tex;
+    }
+
+    function makeGrassTexture() {
+      const c = document.createElement("canvas");
+      c.width = 256; c.height = 256;
+      const g = c.getContext("2d");
+      g.fillStyle = "#e2e6de";
+      g.fillRect(0, 0, 256, 256);
+
+      let seed = 8831;
+      const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+      // Soft mottled heather / moss / meadow patches (tiled seamlessly across edges)
+      for (let i = 0; i < 90; i++) {
+        const x = rnd() * 256, y = rnd() * 256, r = 12 + rnd() * 26;
+        const light = rnd() > 0.5;
+        const col = light ? "rgba(255, 255, 245, 0.14)" : "rgba(65, 78, 60, 0.15)";
+        for (const ox of [-256, 0, 256]) {
+          for (const oy of [-256, 0, 256]) {
+            if (x + ox + r < 0 || x + ox - r > 256 || y + oy + r < 0 || y + oy - r > 256) continue;
+            g.fillStyle = col;
+            g.beginPath(); g.arc(x + ox, y + oy, r, 0, Math.PI * 2); g.fill();
+          }
+        }
+      }
+      // Crisp grass/tundra blade strokes & tiny rocky speckles
+      for (let i = 0; i < 900; i++) {
+        const x = rnd() * 256, y = rnd() * 256;
+        const len = 4 + rnd() * 7;
+        const dark = rnd() > 0.48;
+        g.strokeStyle = dark ? "rgba(55, 70, 50, 0.28)" : "rgba(248, 252, 240, 0.26)";
+        g.lineWidth = 1.1;
+        g.beginPath();
+        g.moveTo(x, y);
+        g.lineTo(x + (rnd() - 0.5) * 4, y - len);
+        g.stroke();
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+      return tex;
+    }
+
+    const dirtTex = makeTrailTexture();
+    const grassTex = makeGrassTexture();
+
+    const matDirt = new THREE.MeshStandardMaterial({
+      color: 0x8f6642, map: dirtTex, bumpMap: dirtTex, bumpScale: 0.08, roughness: 0.92
+    });
+    const matGrass = new THREE.MeshStandardMaterial({
+      color: 0x3b7a47, map: grassTex, bumpMap: grassTex, bumpScale: 0.06, roughness: 0.90
+    });
     const matPine = new THREE.MeshStandardMaterial({ color: 0x1e4d3b, roughness: 0.85, flatShading: true });
     const matPineLight = new THREE.MeshStandardMaterial({ color: 0x2a664b, roughness: 0.85, flatShading: true });
     const matTrunk = new THREE.MeshStandardMaterial({ color: 0x4a3121, roughness: 0.95 });
@@ -1092,14 +1198,17 @@
     function buildTerrainChunk(xStart, xEnd) {
       const step = 0.5;
       const cols = Math.ceil((xEnd - xStart) / step);
-      // Build 3 parallel strips: back grass (-12..-1.15), singletrack dirt (-1.15..1.15), front grass (1.15..9.5)
-      const makeStrip = (z0, z1, drop0, drop1, mat) => {
+      // Build 3 parallel UV-mapped strips: back grass (-12..-1.15), singletrack dirt (-1.15..1.15), front grass (1.15..9.5)
+      const makeStrip = (z0, z1, drop0, drop1, mat, uScale, vRepeat) => {
         const positions = [];
+        const uvs = [];
         const indices = [];
         for (let i = 0; i <= cols; i++) {
           const x = xStart + i * step;
           const y = terrain.sample(x).y;
+          const u = x * uScale;
           positions.push(x, y - drop0, z0, x, y - drop1, z1);
+          uvs.push(u, 0, u, vRepeat);
           if (i < cols) {
             const b = i * 2;
             indices.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
@@ -1107,6 +1216,7 @@
         }
         const geo = new THREE.BufferGeometry();
         geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+        geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
         geo.setIndex(indices);
         geo.computeVertexNormals();
         const mesh = new THREE.Mesh(geo, mat);
@@ -1115,9 +1225,9 @@
       };
       const chunk = new THREE.Group();
       chunk.userData.endX = xEnd;
-      chunk.add(makeStrip(-12, -1.15, -1.8, 0.0, matGrass));  // uphill forest slope behind trail
-      chunk.add(makeStrip(-1.15, 1.15, 0.0, 0.0, matDirt));   // packed brown singletrack!
-      chunk.add(makeStrip(1.15, 9.5, 0.0, 3.2, matGrass));    // downhill meadow below trail
+      chunk.add(makeStrip(-12, -1.15, -1.8, 0.0, matGrass, 0.24, 3.2));  // uphill textured slope behind trail
+      chunk.add(makeStrip(-1.15, 1.15, 0.0, 0.0, matDirt, 0.34, 1.0));   // textured singletrack with ruts & pebbles!
+      chunk.add(makeStrip(1.15, 9.5, 0.0, 3.2, matGrass, 0.24, 2.6));    // downhill textured meadow below trail
       worldGroup.add(chunk);
       spawnedChunks.push(chunk);
     }
