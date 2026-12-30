@@ -566,19 +566,20 @@
         g.gain.setValueAtTime(0.15, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
         src.connect(hp); hp.connect(g); g.connect(this.rockBus); src.start(now); src.stop(now + 0.40);
       }
-      playStringPad(notes, dur = 1.9, vol = 0.048) {
-        // Lush slow-bowed alpine string ensemble (detuned warm oscillators + sweeping lowpass + stereo reverb)
+      playStringPad(notes, dur = 2.6, vol = 0.048) {
+        // Lush overlapping legato string ensemble (long crossfade tail = zero choppy gaps between chords!)
         const now = this.ctx.currentTime;
+        const totalDur = dur * 1.52;
         const lp = this.ctx.createBiquadFilter();
         lp.type = "lowpass";
-        lp.frequency.setValueAtTime(380, now);
-        lp.frequency.linearRampToValueAtTime(1450, now + dur * 0.45);
-        lp.frequency.exponentialRampToValueAtTime(480, now + dur);
+        lp.frequency.setValueAtTime(620, now);
+        lp.frequency.linearRampToValueAtTime(1250, now + dur * 0.55);
+        lp.frequency.exponentialRampToValueAtTime(580, now + totalDur);
         const g = this.ctx.createGain();
         g.gain.setValueAtTime(0.0008, now);
-        g.gain.linearRampToValueAtTime(vol, now + Math.min(0.45, dur * 0.32));
-        g.gain.setValueAtTime(vol * 0.85, now + dur * 0.68);
-        g.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+        g.gain.linearRampToValueAtTime(vol, now + Math.min(0.75, dur * 0.42));
+        g.gain.linearRampToValueAtTime(vol * 0.88, now + dur * 0.95);
+        g.gain.exponentialRampToValueAtTime(0.0008, now + totalDur);
         lp.connect(g);
         g.connect(this.rockBus);
         if (this.reverbSend) g.connect(this.reverbSend);
@@ -590,9 +591,28 @@
             o.detune.setValueAtTime(detune, now);
             o.connect(lp);
             o.start(now);
-            o.stop(now + dur + 0.05);
+            o.stop(now + totalDur + 0.08);
           }
         }
+      }
+      playLegatoVoice(freq, dur = 1.45, vol = 0.055) {
+        // Smooth singing violin/flute legato melody over the strings (soft bow attack + long sustain into reverb)
+        const now = this.ctx.currentTime;
+        const lp = this.ctx.createBiquadFilter();
+        lp.type = "lowpass"; lp.frequency.value = 1850;
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(0.0008, now);
+        g.gain.linearRampToValueAtTime(vol, now + Math.min(0.24, dur * 0.25));
+        g.gain.linearRampToValueAtTime(vol * 0.78, now + dur * 0.72);
+        g.gain.exponentialRampToValueAtTime(0.0006, now + dur);
+        const o1 = this.ctx.createOscillator(), o2 = this.ctx.createOscillator();
+        o1.type = "triangle"; o1.frequency.setValueAtTime(freq, now);
+        o2.type = "sine"; o2.frequency.setValueAtTime(freq, now);
+        o2.detune.setValueAtTime(4, now);
+        o1.connect(lp); o2.connect(lp); lp.connect(g);
+        g.connect(this.rockBus);
+        if (this.reverbSend) g.connect(this.reverbSend);
+        o1.start(now); o2.start(now); o1.stop(now + dur + 0.05); o2.stop(now + dur + 0.05);
       }
       playAlpineBell(freq, dur = 1.15, vol = 0.055) {
         // Delicate crystalline summit / aurora chime
@@ -692,9 +712,12 @@
             this.lastZone = zone;
 
             if (zone === 0) {
-              // 0-50m · OVER TREGRENSA: Cold alpine wind + airy orchestral strings + crystal chimes
-              if (barStep === 0) this.playStringPad(barStrings[bar], (stepMs * 8.4) / 1000, 0.055);
-              if (summitBells[s] > 0) this.playAlpineBell(summitBells[s], 1.35, 0.052);
+              // 0-50m · OVER TREGRENSA: Flowing overlapping legato strings + warm cello + singing alpine melody + wind
+              if (barStep === 0) {
+                const barDur = (stepMs * 8) / 1000;
+                this.playStringPad([root * 2, ...barStrings[bar]], barDur, 0.046);
+              }
+              if (summitBells[s] > 0) this.playLegatoVoice(summitBells[s], 1.55, 0.052);
             } else if (zone === 1) {
               // 50-100m · TREGRENSA: Warm summery acoustic guitar arpeggios + soft strings + light pulse
               if (barStep === 0) this.playStringPad(barStrings[bar], (stepMs * 8.2) / 1000, 0.036);
