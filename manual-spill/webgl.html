@@ -53,16 +53,38 @@
     .dist-big.waiting { color: #ffd66b; }
     .sub-row { display: flex; gap: 12px; font-size: 0.78rem; color: var(--muted); margin-top: 4px; font-variant-numeric: tabular-nums; }
     .sub-row strong { color: #fff; }
+    .chase-hud {
+      position: fixed; top: max(28px, calc(env(safe-area-inset-top) + 18px)); left: 50%; transform: translateX(-50%);
+      display: flex; flex-direction: column; align-items: center; gap: 5px;
+      pointer-events: none; z-index: 10; max-width: min(92vw, 460px);
+    }
+    .chase-hud:empty { display: none; }
     .pb-countdown {
-      margin-top: 7px; font-size: clamp(1.05rem, 2.8vw, 1.45rem); font-weight: 900;
-      font-variant-numeric: tabular-nums; line-height: 1.15;
-      color: #ffd66b; letter-spacing: -0.01em;
-      background: rgba(255, 214, 107, 0.14); border: 1px solid rgba(255, 214, 107, 0.35);
-      border-radius: 9px; padding: 4px 10px; display: inline-block;
+      font-size: clamp(1.15rem, 3.1vw, 1.65rem); font-weight: 900;
+      font-variant-numeric: tabular-nums; line-height: 1.12; text-align: center;
+      color: #ffd66b; letter-spacing: -0.015em; white-space: nowrap;
+      background: rgba(12, 20, 26, 0.78); border: 1.5px solid rgba(255, 214, 107, 0.48);
+      border-radius: 13px; padding: 6px 15px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.38);
+      backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
     }
     .pb-countdown:empty { display: none; }
     .pb-countdown.beaten {
-      color: #4ce89a; background: rgba(76, 232, 154, 0.18); border-color: rgba(76, 232, 154, 0.55);
+      color: #4ce89a; background: rgba(10, 32, 22, 0.82); border-color: rgba(76, 232, 154, 0.65);
+    }
+    .chase-next {
+      display: flex; flex-wrap: wrap; justify-content: center; gap: 5px;
+    }
+    .chase-next:empty { display: none; }
+    .chase-pill {
+      font-size: 0.72rem; font-weight: 700; font-variant-numeric: tabular-nums;
+      color: rgba(235, 245, 243, 0.85); white-space: nowrap;
+      background: rgba(12, 20, 26, 0.68); border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 999px; padding: 3px 9px;
+      backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    }
+    .chase-pill.wr {
+      color: #7dd3fc; border-color: rgba(56, 189, 248, 0.4);
     }
 
     .top-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; pointer-events: auto; }
@@ -75,7 +97,7 @@
     .pill-btn:active { transform: scale(0.95); }
 
     .status-banner {
-      position: fixed; top: 84px; left: 50%; transform: translateX(-50%);
+      position: fixed; top: 118px; left: 50%; transform: translateX(-50%);
       background: rgba(12, 20, 26, 0.72); border: 1px solid rgba(255, 214, 107, 0.35);
       color: #ffe599; padding: 6px 15px; border-radius: 999px; font-size: 0.82rem; font-weight: 700;
       pointer-events: none; transition: opacity 0.25s; white-space: nowrap; z-index: 9;
@@ -210,7 +232,11 @@
       position: fixed; bottom: 8px; left: 50%; transform: translateX(-50%);
       font-size: 0.72rem; color: rgba(255,255,255,0.48); pointer-events: none; white-space: nowrap; z-index: 8;
     }
-    @media (max-width: 720px) { .desktop-hint, .balance-bar { display: none; } }
+    @media (max-width: 720px) {
+      .desktop-hint, .balance-bar { display: none; }
+      .chase-hud { top: max(84px, calc(env(safe-area-inset-top) + 76px)); }
+      .status-banner { top: max(154px, calc(env(safe-area-inset-top) + 146px)); }
+    }
   </style>
 </head>
 <body>
@@ -224,7 +250,6 @@
           <span>Rekord: <strong id="hudBest">0.0 m</strong></span>
           <span>Helning: <strong id="hudSlope">0%</strong></span>
         </div>
-        <div class="pb-countdown" id="hudCountdown"></div>
       </div>
 
       <div class="speedo-card" title="Speedometer">
@@ -250,6 +275,11 @@
   <div class="balance-bar" title="Balansepunkt (grønn = sweet-spot)">
     <div class="balance-sweet"></div>
     <div class="balance-dot" id="balanceDot"></div>
+  </div>
+
+  <div class="chase-hud" id="chaseHud">
+    <div class="pb-countdown" id="hudCountdown"></div>
+    <div class="chase-next" id="hudNextList"></div>
   </div>
 
   <div class="status-banner" id="statusBanner">Dra bakover for å starte manualen!</div>
@@ -1447,6 +1477,9 @@
     const hudDist = document.getElementById("hudDist");
     const hudBest = document.getElementById("hudBest");
     const hudCountdown = document.getElementById("hudCountdown");
+    const hudNextList = document.getElementById("hudNextList");
+    let lastChaseKey = "";
+    let lastPassedCount = 0;
     const hudSpeed = document.getElementById("hudSpeed");
     const speedoArc = document.getElementById("speedoArc");
     const hudSlope = document.getElementById("hudSlope");
@@ -1503,6 +1536,72 @@
       });
     }
 
+    function getChaseTargets() {
+      // Sorted ascending by score so index 0 is the closest target ahead
+      const targets = [];
+      globalLeaderboard.forEach((row, idx) => {
+        const s = Number(row.score);
+        if (Number.isFinite(s) && s > 0.5) {
+          targets.push({ rank: idx + 1, name: (row.player_name || "Ukjent").slice(0, 14), score: s, isWR: idx === 0 });
+        }
+      });
+      if (targets.length === 0) {
+        const localBest = loadBests()[currentBikeKey] || 0;
+        if (localBest > 0.5) targets.push({ rank: 1, name: "Din rekord", score: localBest, isWR: true });
+      }
+      targets.sort((a, b) => a.score - b.score);
+      return targets;
+    }
+
+    function updateChaseHUD(dist, announcePass = false) {
+      const targets = getChaseTargets();
+      if (targets.length === 0) {
+        hudCountdown.textContent = "";
+        hudNextList.textContent = "";
+        lastChaseKey = "";
+        return;
+      }
+      const remaining = targets.filter((t) => t.score > dist);
+      const passedCount = targets.length - remaining.length;
+
+      if (announcePass && passedCount > lastPassedCount) {
+        lastPassedCount = passedCount;
+        audio.land();
+        spawnDust3D(state.x, state.y - bike.wheelRadius, 12);
+      }
+
+      if (remaining.length > 0) {
+        const next = remaining[0];
+        const rem = next.score - dist;
+        const icon = next.isWR ? "👑" : "🎯";
+        const rankLabel = next.isWR ? "#1" : `#${next.rank}`;
+        hudCountdown.className = "pb-countdown";
+        hudCountdown.textContent = `${icon} -${rem.toFixed(1)} m → ${rankLabel} ${next.name}`;
+
+        const upcoming = remaining.slice(1, 4);
+        const key = upcoming.map((u) => `${u.rank}:${u.name}:${u.score}`).join("|");
+        if (key !== lastChaseKey) {
+          lastChaseKey = key;
+          hudNextList.textContent = "";
+          upcoming.forEach((u) => {
+            const pill = document.createElement("span");
+            pill.className = "chase-pill" + (u.isWR ? " wr" : "");
+            pill.textContent = `${u.isWR ? "👑" : `#${u.rank}`} ${u.name} ${u.score.toFixed(1)}m`;
+            hudNextList.appendChild(pill);
+          });
+        }
+      } else {
+        const top = targets[targets.length - 1];
+        const ahead = dist - top.score;
+        hudCountdown.className = "pb-countdown beaten";
+        hudCountdown.textContent = `🔥 NY #1 REKORD! (+${ahead.toFixed(1)} m)`;
+        if (lastChaseKey !== "BEATEN") {
+          lastChaseKey = "BEATEN";
+          hudNextList.textContent = "";
+        }
+      }
+    }
+
     async function refreshLeaderboard() {
       const { data, error } = await fetchLeaderboard(GAME_ID, { limit: 10 });
       if (!error) {
@@ -1510,6 +1609,9 @@
       }
       renderLeaderboardInto(modalLbList, globalLeaderboard, 5);
       renderLeaderboardInto(fullLbList, globalLeaderboard, 10);
+      const bestNow = Math.max(loadBests()[currentBikeKey] || 0, globalLeaderboard[0] ? Number(globalLeaderboard[0].score) : 0);
+      if (hudBest) hudBest.textContent = `${bestNow.toFixed(1)} m`;
+      if (state && typeof state.manualDist === "number") updateChaseHUD(state.manualDist, false);
     }
 
     async function handleScoreSubmit() {
@@ -1689,8 +1791,9 @@
       hudDist.textContent = "0.0 m";
       const bestStart = Math.max(loadBests()[currentBikeKey] || 0, globalLeaderboard[0] ? Number(globalLeaderboard[0].score) : 0);
       hudBest.textContent = `${bestStart.toFixed(1)} m`;
-      hudCountdown.className = "pb-countdown";
-      hudCountdown.textContent = bestStart > 0.5 ? `🏆 -${bestStart.toFixed(1)} m til rekord` : "";
+      lastChaseKey = "";
+      lastPassedCount = 0;
+      updateChaseHUD(0, false);
     }
 
     function triggerFail(reason) {
@@ -1929,22 +2032,7 @@
       brakeFill.style.height = `${Math.round(state.brakeLevel * 100)}%`;
       if (state.phase === "manual") {
         hudDist.textContent = `${state.manualDist.toFixed(1)} m`;
-        const bestNow = Math.max(loadBests()[currentBikeKey] || 0, globalLeaderboard[0] ? Number(globalLeaderboard[0].score) : 0);
-        if (bestNow > 0.5) {
-          const rem = bestNow - state.manualDist;
-          if (rem > 0) {
-            hudCountdown.className = "pb-countdown";
-            hudCountdown.textContent = `🏆 -${rem.toFixed(1)} m til rekord`;
-          } else {
-            hudCountdown.className = "pb-countdown beaten";
-            hudCountdown.textContent = `🔥 NY REKORD! (+${Math.abs(rem).toFixed(1)} m)`;
-            if (!pbBeatenAnnounced) {
-              pbBeatenAnnounced = true;
-              audio.land();
-              spawnDust3D(state.x, state.y - bike.wheelRadius, 12);
-            }
-          }
-        }
+        updateChaseHUD(state.manualDist, true);
       }
       const kmh = Math.hypot(state.vx, state.vy) * 3.6;
       hudSpeed.textContent = `${Math.round(kmh)}`;
