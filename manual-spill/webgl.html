@@ -1155,10 +1155,11 @@
       const seg = (radTop, radBot, mat) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(radTop, radBot, 1, 10), mat); m.castShadow = true; bikeGroup.add(m); return m; };
       const makeShoe = () => {
         const g = new THREE.Group();
+        // Pivot at the ankle joint so the foot rotates naturally with the shin/ankle
         const upper = new THREE.Mesh(GEO_SHOE_UPPER, matShoe);
-        upper.position.y = 0.022; upper.castShadow = true; g.add(upper);
+        upper.position.set(0.04, -0.003, 0); upper.castShadow = true; g.add(upper);
         const sole = new THREE.Mesh(GEO_SHOE_SOLE, matSole);
-        sole.position.y = -0.026; g.add(sole);
+        sole.position.set(0.04, -0.051, 0); g.add(sole);
         return g;
       };
       const makeHelmet = () => {
@@ -1220,6 +1221,7 @@
         kneeL: new THREE.Mesh(GEO_KNEE, matSkin), kneeR: new THREE.Mesh(GEO_KNEE, matSkin),
         ankleL: new THREE.Mesh(GEO_ANKLE, matSock), ankleR: new THREE.Mesh(GEO_ANKLE, matSock),
         shoeL: makeShoe(), shoeR: makeShoe(),
+        pedalL, pedalR,
         // Charcoal t-shirt shoulders/sleeves + bare muscular forearms & dark MTB gloves
         shL: new THREE.Mesh(GEO_SHOULDER, matJersey), shR: new THREE.Mesh(GEO_SHOULDER, matJersey),
         uArmL: seg(0.050, 0.044, matJersey), fArmL: seg(0.041, 0.034, matSkin),
@@ -1316,16 +1318,27 @@
       const pedRX = bbX - 0.095, pedRY = bbY + 0.032;
       const [kxL, kyL] = solveIK2D(hipX, hipY, pedLX, pedLY, 0.44, 0.44, 1);
       const [kxR, kyR] = solveIK2D(hipX, hipY, pedRX, pedRY, 0.44, 0.44, 1);
+      const ankLX = pedLX - 0.02, ankLY = pedLY + 0.03;
+      const ankRX = pedRX - 0.02, ankRY = pedRY + 0.03;
       placeSeg(riderParts.thighL, _vA.set(hipX, hipY, 0.11), _vB.set(kxL, kyL, 0.125));
-      placeSeg(riderParts.shinL,  _vA.set(kxL, kyL, 0.125), _vB.set(pedLX - 0.02, pedLY + 0.03, 0.135));
+      placeSeg(riderParts.shinL,  _vA.set(kxL, kyL, 0.125), _vB.set(ankLX, ankLY, 0.135));
       placeSeg(riderParts.thighR, _vA.set(hipX, hipY, -0.11), _vB.set(kxR, kyR, -0.125));
-      placeSeg(riderParts.shinR,  _vA.set(kxR, kyR, -0.125), _vB.set(pedRX - 0.02, pedRY + 0.03, -0.135));
+      placeSeg(riderParts.shinR,  _vA.set(kxR, kyR, -0.125), _vB.set(ankRX, ankRY, -0.135));
       riderParts.kneeL.position.set(kxL, kyL, 0.125);
       riderParts.kneeR.position.set(kxR, kyR, -0.125);
-      riderParts.ankleL.position.set(pedLX - 0.02, pedLY + 0.03, 0.135);
-      riderParts.ankleR.position.set(pedRX - 0.02, pedRY + 0.03, -0.135);
-      riderParts.shoeL.position.set(pedLX + 0.02, pedLY + 0.005, 0.135);
-      riderParts.shoeR.position.set(pedRX + 0.02, pedRY + 0.005, -0.135);
+      riderParts.ankleL.position.set(ankLX, ankLY, 0.135);
+      riderParts.ankleR.position.set(ankRX, ankRY, -0.135);
+      // Feet & flat pedals follow the shin/ankle angle naturally instead of staying locked to the frame
+      const shinAngL = Math.atan2(kyL - ankLY, kxL - ankLX);
+      const shinAngR = Math.atan2(kyR - ankRY, kxR - ankRX);
+      const footAngL = Math.max(-0.55, Math.min(0.72, (shinAngL - Math.PI / 2) * 0.85));
+      const footAngR = Math.max(-0.55, Math.min(0.72, (shinAngR - Math.PI / 2) * 0.85));
+      riderParts.shoeL.position.set(ankLX, ankLY, 0.135);
+      riderParts.shoeR.position.set(ankRX, ankRY, -0.135);
+      riderParts.shoeL.rotation.z = footAngL;
+      riderParts.shoeR.rotation.z = footAngR;
+      riderParts.pedalL.rotation.z = footAngL;
+      riderParts.pedalR.rotation.z = footAngR;
 
       // Left & Right Arms — True 3D MTB "elbows OUT" attack position with smooth joints & gloves!
       for (const side of [1, -1]) {
@@ -1462,10 +1475,16 @@
       });
       if (res.ok) {
         scoreSubmittedThisRun = true;
-        lbSubmitBtn.textContent = "Lagret ✓";
-        lbStatus.style.color = "var(--green)";
-        lbStatus.textContent = "Rekorden er lagret på felles toppliste! 🎉";
-        await refreshLeaderboard();
+        if (res.improved === false) {
+          lbSubmitBtn.textContent = "Allerede bedre";
+          lbStatus.style.color = "var(--muted)";
+          lbStatus.textContent = `Du har allerede ${res.existingBest.toFixed(1)} m på topplisten!`;
+        } else {
+          lbSubmitBtn.textContent = "Lagret ✓";
+          lbStatus.style.color = "var(--green)";
+          lbStatus.textContent = "Ny personlig rekord på felles toppliste! 🎉";
+          await refreshLeaderboard();
+        }
       } else {
         lbSubmitBtn.disabled = false;
         lbStatus.style.color = "#ff8585";
@@ -1621,11 +1640,19 @@
       modalTitle.textContent = isNew ? "NY 3D-REKORD! 🏆" : reason;
       modalDist.textContent = `${d.toFixed(1)} m`;
       modalStats.innerHTML = `Sykkel: <strong>${bike.name}</strong><br/>Toppfart: <strong>${Math.round(state.maxSpeedKmh)} km/t</strong> · Hopp landet: <strong>${state.airCount}</strong><br/>Din rekord: <strong>${best.toFixed(1)} m</strong>`;
-      if (d >= 3.0) {
+      const myName = lbNameInput.value.trim().toLowerCase();
+      const myEntry = myName ? globalLeaderboard.find((r) => (r.player_name || "").trim().toLowerCase() === myName) : null;
+      const myOnlineBest = myEntry ? Number(myEntry.score) : 0;
+      if (d >= 3.0 && (!myEntry || d > myOnlineBest + 0.01)) {
         lbForm.style.display = "flex";
         lbSubmitBtn.disabled = false;
-        lbSubmitBtn.textContent = "Lagre 🏆";
-        lbStatus.textContent = "";
+        lbSubmitBtn.textContent = myEntry ? "Oppdater 🏆" : "Lagre 🏆";
+        lbStatus.style.color = "var(--green)";
+        lbStatus.textContent = myEntry ? `Ny personlig rekord! (forrige: ${myOnlineBest.toFixed(1)} m)` : "";
+      } else if (myEntry) {
+        lbForm.style.display = "none";
+        lbStatus.style.color = "var(--muted)";
+        lbStatus.textContent = `Din rekord på topplisten: ${myOnlineBest.toFixed(1)} m — slå den for å oppdatere!`;
       } else {
         lbForm.style.display = "none";
         lbStatus.textContent = "";
