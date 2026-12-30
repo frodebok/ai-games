@@ -1671,9 +1671,9 @@
         shell.castShadow = true;
         g.add(shell);
 
-        // Deep occipital rear drop cradle
+        // Deep occipital rear drop cradle (phi=0 is -X = back of head in Three.js SphereGeometry!)
         const occip = new THREE.Mesh(
-          new THREE.SphereGeometry(0.142, 12, 10, Math.PI * 0.65, Math.PI * 0.70, Math.PI * 0.35, Math.PI * 0.35),
+          new THREE.SphereGeometry(0.142, 12, 10, -Math.PI * 0.35, Math.PI * 0.70, Math.PI * 0.35, Math.PI * 0.35),
           matHelmet
         );
         occip.scale.set(1.06, 0.96, 1.0);
