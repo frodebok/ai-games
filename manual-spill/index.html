@@ -1,0 +1,1901 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>MANUAL! — MTB Balansespill</title>
+  <style>
+    :root {
+      --bg: #0f191c;
+      --panel: rgba(13, 24, 28, 0.82);
+      --border: rgba(255, 255, 255, 0.14);
+      --accent: #ff7a33;
+      --accent2: #4ce89a;
+      --danger: #ff4f5e;
+      --text: #f3f8f7;
+      --muted: #9ab3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      touch-action: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    }
+
+    #app {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* TOP HUD */
+    .hud-top {
+      position: absolute;
+      top: max(10px, env(safe-area-inset-top));
+      left: max(12px, env(safe-area-inset-left));
+      right: max(12px, env(safe-area-inset-right));
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .hud-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 8px 14px;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+
+    .dist-big {
+      font-size: clamp(1.4rem, 4vw, 2.1rem);
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.05;
+      color: var(--accent2);
+    }
+
+    .dist-big.waiting {
+      color: #ffd66b;
+    }
+
+    .sub-row {
+      display: flex;
+      gap: 12px;
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 3px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .sub-row strong {
+      color: #fff;
+    }
+
+    .top-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    .pill-btn {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 7px 11px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+
+    .pill-btn.active {
+      background: var(--accent);
+      color: #160c05;
+      border-color: var(--accent);
+    }
+
+    .pill-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* STATUS BANNER */
+    .status-banner {
+      position: absolute;
+      top: 78px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(12, 22, 26, 0.76);
+      border: 1px solid rgba(255, 214, 107, 0.35);
+      color: #ffe38f;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      pointer-events: none;
+      transition: opacity 0.25s;
+      white-space: nowrap;
+      z-index: 9;
+    }
+
+    /* MOBILE TOUCH CONTROLS */
+    .touch-controls {
+      position: absolute;
+      bottom: max(14px, env(safe-area-inset-bottom));
+      left: max(14px, env(safe-area-inset-left));
+      right: max(14px, env(safe-area-inset-right));
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      pointer-events: none;
+      z-index: 12;
+    }
+
+    .brake-btn {
+      pointer-events: auto;
+      position: relative;
+      overflow: hidden;
+      width: clamp(82px, 18vw, 112px);
+      height: clamp(118px, 26vw, 152px);
+      border-radius: 24px;
+      background: rgba(95, 18, 28, 0.45);
+      border: 2px solid rgba(255, 110, 120, 0.65);
+      color: #ffdce0;
+      font-size: 0.78rem;
+      font-weight: 800;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    .brake-fill {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 0%;
+      background: linear-gradient(to top, rgba(255, 65, 80, 0.88), rgba(255, 145, 90, 0.78));
+      pointer-events: none;
+    }
+
+    .brake-btn > span {
+      position: relative;
+      z-index: 2;
+    }
+
+    .brake-btn.pressed {
+      border-color: #ff949d;
+      color: #fff;
+    }
+
+    .pad-2d {
+      pointer-events: auto;
+      position: relative;
+      width: clamp(148px, 34vw, 196px);
+      height: clamp(148px, 34vw, 196px);
+      border-radius: 26px;
+      background: rgba(14, 28, 34, 0.58);
+      border: 2px solid rgba(110, 235, 180, 0.45);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.38);
+      overflow: hidden;
+    }
+
+    .pad-cross-x, .pad-cross-y {
+      position: absolute;
+      background: rgba(255, 255, 255, 0.14);
+      pointer-events: none;
+    }
+    .pad-cross-x { left: 10%; right: 10%; top: 50%; height: 1px; }
+    .pad-cross-y { top: 10%; bottom: 10%; left: 50%; width: 1px; }
+
+    .pad-label {
+      position: absolute;
+      font-size: 0.65rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: rgba(255, 255, 255, 0.42);
+      pointer-events: none;
+      text-transform: uppercase;
+    }
+    .pad-label.top { top: 6px; left: 50%; transform: translateX(-50%); }
+    .pad-label.bot { bottom: 6px; left: 50%; transform: translateX(-50%); }
+    .pad-label.left { left: 7px; top: 50%; transform: translateY(-50%); }
+    .pad-label.right { right: 7px; top: 50%; transform: translateY(-50%); }
+
+    .pad-knob {
+      position: absolute;
+      width: 44px;
+      height: 44px;
+      margin-left: -22px;
+      margin-top: -22px;
+      left: 50%;
+      top: 50%;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #7affbf, #22b573);
+      border: 2.5px solid #ffffff;
+      box-shadow: 0 4px 16px rgba(34, 181, 115, 0.55);
+      pointer-events: none;
+    }
+
+    /* GAME OVER MODAL */
+    .modal-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(8, 15, 19, 0.72);
+      backdrop-filter: blur(7px);
+      -webkit-backdrop-filter: blur(7px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      z-index: 30;
+    }
+
+    .modal-overlay.show {
+      display: flex;
+    }
+
+    .modal-card {
+      background: #132229;
+      border: 1px solid rgba(255, 122, 51, 0.45);
+      border-radius: 20px;
+      padding: 22px 24px;
+      max-width: 390px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 22px 60px rgba(0, 0, 0, 0.55);
+    }
+
+    .modal-card h2 {
+      margin: 0 0 4px;
+      font-size: 1.45rem;
+      color: var(--accent);
+    }
+
+    .modal-dist {
+      font-size: 2.6rem;
+      font-weight: 900;
+      color: var(--accent2);
+      font-variant-numeric: tabular-nums;
+      margin: 6px 0;
+    }
+
+    .modal-stats {
+      font-size: 0.88rem;
+      color: var(--muted);
+      line-height: 1.5;
+      margin-bottom: 16px;
+    }
+
+    .modal-stats strong {
+      color: #fff;
+    }
+
+    .btn-go {
+      width: 100%;
+      background: linear-gradient(135deg, #ff8b3d, #ff5e2b);
+      color: #fff;
+      border: none;
+      border-radius: 13px;
+      padding: 13px 18px;
+      font-size: 1rem;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 8px 22px rgba(255, 94, 43, 0.4);
+    }
+
+    .btn-go:active {
+      transform: scale(0.97);
+    }
+
+    .desktop-hint {
+      position: absolute;
+      bottom: 8px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 0.72rem;
+      color: rgba(255, 255, 255, 0.45);
+      pointer-events: none;
+      white-space: nowrap;
+      z-index: 8;
+    }
+
+    @media (max-width: 720px) {
+      .desktop-hint { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <canvas id="gameCanvas"></canvas>
+
+    <div class="hud-top">
+      <div class="hud-card">
+        <div class="dist-big waiting" id="hudDist">0.0 m</div>
+        <div class="sub-row">
+          <span>Rekord: <strong id="hudBest">0.0 m</strong></span>
+          <span>Fart: <strong id="hudSpeed">0 km/t</strong></span>
+          <span>Helning: <strong id="hudSlope">0%</strong></span>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <button class="pill-btn active" data-bike="trail">🚵 Stisykkel</button>
+        <button class="pill-btn" data-bike="xco">⚡ XCO</button>
+        <button class="pill-btn" data-bike="dirt">🔥 Dirt</button>
+        <button class="pill-btn" id="btnGuide" title="Vis/skjul balansepunkt-guide">🎯 Guide</button>
+        <button class="pill-btn" id="btnRestart">↻</button>
+      </div>
+    </div>
+
+    <div class="status-banner" id="statusBanner">Dra bakover på pad-en for å løfte forhjulet!</div>
+
+    <div class="touch-controls">
+      <button class="brake-btn" id="brakeBtn">
+        <div class="brake-fill" id="brakeFill"></div>
+        <span style="font-size:1.25rem;">🛑</span>
+        <span>BAKBREMS</span>
+        <span style="font-size:0.62rem; opacity:0.75;">DRA OPP / HOLD</span>
+      </button>
+
+      <div class="pad-2d" id="pad2d">
+        <div class="pad-cross-x"></div>
+        <div class="pad-cross-y"></div>
+        <div class="pad-label top">HØY</div>
+        <div class="pad-label bot">LAV / PUMP</div>
+        <div class="pad-label left">BAK</div>
+        <div class="pad-label right">FREM</div>
+        <div class="pad-knob" id="padKnob"></div>
+      </div>
+    </div>
+
+    <div class="desktop-hint">
+      Tastatur: ←→ / A D (bak/frem) · ↑↓ / W S (høy/lav) · Space (bakbrems) · R (restart) — eller dra i 2D-paden med mus
+    </div>
+
+    <div class="modal-overlay" id="gameOverModal">
+      <div class="modal-card">
+        <h2 id="modalTitle">Forhjulet tok nedi!</h2>
+        <div class="modal-dist" id="modalDist">0.0 m</div>
+        <div class="modal-stats" id="modalStats"></div>
+        <button class="btn-go" id="btnRetryModal">Kjør igjen (Enter / Trykk)</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // AUDIO SYNTH (Subtle freehub buzz, brake gravel, air landing, crash)
+    // =========================================================================
+    class BikeAudio {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+        this.tickAcc = 0;
+      }
+      init() {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) this.ctx = new AC();
+        }
+        if (this.ctx && this.ctx.state === "suspended") this.ctx.resume();
+      }
+      tone(freq, endFreq, dur, type = "sine", gain = 0.08) {
+        if (this.muted || !this.ctx || this.ctx.state !== "running") return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + dur);
+        g.gain.setValueAtTime(gain, now);
+        g.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+        osc.connect(g); g.connect(this.ctx.destination);
+        osc.start(now); osc.stop(now + dur);
+      }
+      freehubTick(speedMps, dt) {
+        if (this.muted || !this.ctx || this.ctx.state !== "running") return;
+        if (speedMps < 2) return;
+        this.tickAcc += speedMps * dt * 3.6;
+        if (this.tickAcc >= 1) {
+          this.tickAcc -= 1;
+          this.tone(1750, 950, 0.014, "triangle", 0.016);
+        }
+      }
+      manualStart() { this.tone(320, 640, 0.14, "triangle", 0.09); }
+      brakeTap()    { this.tone(190, 95, 0.06, "sawtooth", 0.035); }
+      landClean()   { this.tone(180, 360, 0.12, "sine", 0.09); }
+      fail()        { this.tone(240, 75, 0.25, "sawtooth", 0.09); }
+    }
+    const audio = new BikeAudio();
+
+    // =========================================================================
+    // BIKE PROFILES (Real geometry & handling differences!)
+    // =========================================================================
+    const BIKES = {
+      trail: {
+        name: "Stisykkel 29\"",
+        color: "#ff6b2b",
+        accent: "#ffd166",
+        wheelbase: 1.20,      // m
+        wheelRadius: 0.36,    // 29er
+        inertia: 26.5,        // calm, predictable pitch
+        riderRangeX: 0.72,    // deep fore/aft hip shift (m)
+        riderBaseX: 0.64,     // balance point sits deeper back (~35-45 deg manual!)
+        riderBaseY: 0.80,     // lower, realistic MTB attack stance
+        riderRangeY: 0.32,    // crouch/stand range (m)
+        brakeTorque: 480.0,   // ultra-snappy hydraulic rear brake nose-down torque
+        brakeDecel: 18.0,     // m/s² speed scrub
+        pumpGain: 1.15,       // pumping efficiency on rollers
+        drag: 0.008,
+        suspTravel: 0.15,
+      },
+      xco: {
+        name: "XCO Hardtail",
+        color: "#33e696",
+        accent: "#ffffff",
+        wheelbase: 1.14,
+        wheelRadius: 0.36,
+        inertia: 21.5,        // snappier, more nervous balance point!
+        riderRangeX: 0.70,
+        riderBaseX: 0.68,     // racier forward weight bias
+        riderBaseY: 0.85,     // taller stance
+        riderRangeY: 0.28,
+        brakeTorque: 500.0,
+        brakeDecel: 19.5,
+        pumpGain: 1.32,       // super efficient rolling & pumping!
+        drag: 0.0055,         // faster rolling
+        suspTravel: 0.08,
+      },
+      dirt: {
+        name: "Dirt Jumper 26\"",
+        color: "#a855f7",
+        accent: "#38bdf8",
+        wheelbase: 1.04,      // short, poppy!
+        wheelRadius: 0.32,    // 26er
+        inertia: 18.5,        // super quick pull-up & flickable
+        riderRangeX: 0.74,
+        riderBaseX: 0.58,     // easy to pull into manual
+        riderBaseY: 0.76,
+        riderRangeY: 0.34,
+        brakeTorque: 490.0,
+        brakeDecel: 17.5,
+        pumpGain: 1.40,
+        drag: 0.0095,
+        suspTravel: 0.10,
+      },
+    };
+
+    // =========================================================================
+    // ENDLESS PROCEDURAL DOWNHILL TERRAIN GENERATOR (Smooth C1/C2 features)
+    // =========================================================================
+    // Coordinates: x right (meters), y UP (meters). Downhill means y decreases as x increases.
+    class Terrain {
+      constructor(seed = 1) {
+        this.seed = seed;
+        this.segments = [];
+        this.endX = 0;
+        this.endY = 0;
+        this.endSlope = -0.06; // gentle -6% roll-in
+        this.features = [];    // labels for upcoming rollers / jumps / chutes
+        this.init();
+      }
+      rand() {
+        this.seed = (this.seed * 1664525 + 1013904223) % 4294967296;
+        return this.seed / 4294967296;
+      }
+      init() {
+        // 0..22m: Smooth roll-in downhill (-7%) so rider gets rolling & pulls up cleanly
+        this.addLinear(22, -0.075);
+        this.extendTo(120);
+      }
+      addLinear(len, slope) {
+        const x0 = this.endX;
+        const y0 = this.endY;
+        const x1 = x0 + len;
+        const y1 = y0 + len * slope;
+        this.segments.push({ type: "linear", x0, x1, y0, y1, slope });
+        this.endX = x1;
+        this.endY = y1;
+        this.endSlope = slope;
+      }
+      // Smooth cubic Hermite segment matching start & end slopes (guaranteed smooth ride!)
+      addCubic(len, dy, endSlope, tag = null) {
+        const x0 = this.endX;
+        const y0 = this.endY;
+        const x1 = x0 + len;
+        const y1 = y0 + dy;
+        const m0 = this.endSlope;
+        const m1 = endSlope;
+        this.segments.push({ type: "cubic", x0, x1, y0, y1, m0, m1, len });
+        if (tag) this.features.push({ x: x0 + len * 0.5, label: tag });
+        this.endX = x1;
+        this.endY = y1;
+        this.endSlope = endSlope;
+      }
+      extendTo(targetX) {
+        while (this.endX < targetX) {
+          const dist = this.endX;
+          const diff = Math.min(1, dist / 260); // ramps up difficulty smoothly over 260m
+          const roll = this.rand();
+
+          if (roll < 0.34) {
+            // ROLLERS (Kuler — pump track rhythm!)
+            const count = 2 + Math.floor(this.rand() * 2);
+            const baseSlope = -0.085 - diff * 0.05;
+            for (let i = 0; i < count; i++) {
+              const halfLen = 4.6 + this.rand() * 2.2;
+              const crestH = 0.55 + diff * 0.45 + this.rand() * 0.25;
+              // Up onto roller crest
+              this.addCubic(halfLen, crestH + halfLen * baseSlope, 0.02, i === 0 ? "Kuler" : null);
+              // Down backside of roller (great for pumping!)
+              this.addCubic(halfLen * 1.15, -crestH + halfLen * 1.15 * baseSlope * 1.2, baseSlope);
+            }
+          } else if (roll < 0.62) {
+            // STEEP CHUTE (Brattparti — shifts balance point far back!)
+            const steep = -0.14 - diff * 0.09 - this.rand() * 0.04;
+            const len = 12 + this.rand() * 10;
+            this.addCubic(6, 6 * (this.endSlope + steep) * 0.5, steep, "Brattparti");
+            this.addLinear(len, steep);
+            const outSlope = -0.07 - this.rand() * 0.03;
+            this.addCubic(7, 7 * (steep + outSlope) * 0.5, outSlope);
+          } else if (roll < 0.85) {
+            // TABLETOP / KICKER JUMP (Hopp — launch and land on rear wheel!)
+            const lipSlope = 0.14 + diff * 0.09;
+            const lipLen = 4.8 + this.rand() * 1.4;
+            this.addCubic(lipLen, 0.35 + diff * 0.25, lipSlope, "Hopp!");
+            // Steep drop-away landing zone (downslope)
+            const landLen = 9.5 + diff * 3.5;
+            const landSlope = -0.17 - diff * 0.06;
+            this.addCubic(landLen, -2.1 - diff * 0.9, landSlope);
+            this.addCubic(6, -0.6, -0.08);
+          } else {
+            // FAST FLAT / SLIGHT ROLLING SECTION (test momentum & pumping!)
+            const flatSlope = -0.025 - this.rand() * 0.025;
+            this.addCubic(5, 5 * (this.endSlope + flatSlope) * 0.5, flatSlope, "Flatt parti");
+            this.addLinear(10 + this.rand() * 6, flatSlope);
+            this.addCubic(5, -0.45, -0.09);
+          }
+        }
+      }
+      sample(x) {
+        if (x < 0) return { y: -x * 0.075, slope: -0.075, curv: 0 };
+        this.extendTo(x + 90);
+        // Binary search segment
+        let lo = 0, hi = this.segments.length - 1;
+        while (lo <= hi) {
+          const mid = (lo + hi) >> 1;
+          const s = this.segments[mid];
+          if (x < s.x0) hi = mid - 1;
+          else if (x > s.x1) lo = mid + 1;
+          else {
+            if (s.type === "linear") {
+              return { y: s.y0 + (x - s.x0) * s.slope, slope: s.slope, curv: 0 };
+            }
+            const t = (x - s.x0) / s.len;
+            const t2 = t * t;
+            const t3 = t2 * t;
+            const h00 = 2 * t3 - 3 * t2 + 1;
+            const h10 = t3 - 2 * t2 + t;
+            const h01 = -2 * t3 + 3 * t2;
+            const h11 = t3 - t2;
+            const y = h00 * s.y0 + h10 * s.len * s.m0 + h01 * s.y1 + h11 * s.len * s.m1;
+
+            const dh00 = 6 * t2 - 6 * t;
+            const dh10 = 3 * t2 - 4 * t + 1;
+            const dh01 = -6 * t2 + 6 * t;
+            const dh11 = 3 * t2 - 2 * t;
+            const slope = (dh00 * s.y0 + dh10 * s.len * s.m0 + dh01 * s.y1 + dh11 * s.len * s.m1) / s.len;
+
+            const d2h00 = 12 * t - 6;
+            const d2h10 = 6 * t - 4;
+            const d2h01 = -12 * t + 6;
+            const d2h11 = 6 * t - 2;
+            const curv = (d2h00 * s.y0 + d2h10 * s.len * s.m0 + d2h01 * s.y1 + d2h11 * s.len * s.m1) / (s.len * s.len);
+            return { y, slope, curv };
+          }
+        }
+        return { y: this.endY, slope: this.endSlope, curv: 0 };
+      }
+    }
+
+    // =========================================================================
+    // STORAGE (Personal Best per bike)
+    // =========================================================================
+    const BEST_KEY = "mtb_manual_best_v1";
+    function loadBests() {
+      try { return JSON.parse(localStorage.getItem(BEST_KEY) || "{}"); } catch { return {}; }
+    }
+    function saveBest(bikeKey, dist) {
+      const b = loadBests();
+      if (!b[bikeKey] || dist > b[bikeKey]) {
+        b[bikeKey] = dist;
+        try { localStorage.setItem(BEST_KEY, JSON.stringify(b)); } catch {}
+        return true;
+      }
+      return false;
+    }
+
+    // =========================================================================
+    // GAME & PHYSICS STATE
+    // =========================================================================
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+
+    const hudDist = document.getElementById("hudDist");
+    const hudBest = document.getElementById("hudBest");
+    const hudSpeed = document.getElementById("hudSpeed");
+    const hudSlope = document.getElementById("hudSlope");
+    const statusBanner = document.getElementById("statusBanner");
+    const pad2d = document.getElementById("pad2d");
+    const padKnob = document.getElementById("padKnob");
+    const brakeBtn = document.getElementById("brakeBtn");
+    const brakeFill = document.getElementById("brakeFill");
+    const gameOverModal = document.getElementById("gameOverModal");
+    const modalTitle = document.getElementById("modalTitle");
+    const modalDist = document.getElementById("modalDist");
+    const modalStats = document.getElementById("modalStats");
+
+    let currentBikeKey = "trail";
+    let bike = BIKES[currentBikeKey];
+    let showGuide = true;
+    let terrain = null;
+
+    // Input state: rx in [-1 (back), +1 (forward)], ry in [-1 (low/crouch), +1 (high/tall)]
+    const input = {
+      rxTarget: 0,
+      ryTarget: 0,
+      brake: false,
+      brakeTarget: null, // null = progressive time-ramp; 0..1 = direct vertical drag modulation!
+      brakePointerId: null,
+      brakeStartY: 0,
+      padActive: false,
+      padPointerId: null,
+      keys: { left: false, right: false, up: false, down: false, brake: false },
+    };
+
+    // Physics state (SI units: meters, seconds, radians)
+    const GRAV = 9.81;
+    let state = {};
+    let particles = [];
+    let floatTexts = [];
+    let camX = 0;
+    let camY = 0;
+    let worldClock = 0;
+
+    function resizeCanvas() {
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      canvas.width = Math.floor(window.innerWidth * dpr);
+      canvas.height = Math.floor(window.innerHeight * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener("resize", resizeCanvas);
+    resizeCanvas();
+
+    function resetRun() {
+      bike = BIKES[currentBikeKey];
+      terrain = new Terrain(Math.floor(Math.random() * 999999) + 1);
+      const t0 = terrain.sample(2);
+      const slopeAng = Math.atan(t0.slope);
+
+      state = {
+        // Rear axle position & velocity
+        x: 2.0,
+        y: t0.y + bike.wheelRadius,
+        vx: 7.2, // ~26 km/h initial roll-in speed
+        vy: 7.2 * t0.slope,
+        theta: slopeAng,   // pitch angle (rad)
+        omega: 0,          // pitch angular velocity (rad/s)
+        wheelSpin: 0,
+
+        // Rider smoothed position & velocities (for real inertial pumping!)
+        rx: 0,
+        ry: -0.1,
+        vrx: 0,
+        vry: 0,
+        brakeLevel: 0,
+        suspComp: 0,
+
+        // Ground & manual status
+        rearGrounded: true,
+        frontGrounded: true,
+        airTime: 0,
+        phase: "rollin", // "rollin" | "manual" | "failed"
+        manualStartX: 0,
+        manualDist: 0,
+        maxSpeedKmh: 0,
+        airCount: 0,
+        failReason: "",
+      };
+
+      particles = [];
+      floatTexts = [];
+      gameOverModal.classList.remove("show");
+      statusBanner.style.opacity = "1";
+      statusBanner.textContent = "Dra bakover på pad-en for å løfte forhjulet!";
+      hudDist.className = "dist-big waiting";
+      hudDist.textContent = "0.0 m";
+
+      const best = loadBests()[currentBikeKey] || 0;
+      hudBest.textContent = `${best.toFixed(1)} m`;
+
+      camX = state.x + 2.5;
+      camY = state.y + 0.5;
+    }
+
+    function spawnDust(x, y, color, count = 6, spread = 2.4) {
+      for (let i = 0; i < count; i++) {
+        particles.push({
+          x, y,
+          vx: (Math.random() - 0.7) * spread,
+          vy: Math.random() * spread * 0.9,
+          life: 0.35 + Math.random() * 0.35,
+          maxLife: 0.7,
+          size: 2.5 + Math.random() * 4,
+          color,
+        });
+      }
+    }
+
+    function addFloatText(x, y, text, color = "#4ce89a") {
+      floatTexts.push({ x, y, text, color, life: 1.0 });
+    }
+
+    function triggerFail(reason) {
+      if (state.phase === "failed") return;
+      state.phase = "failed";
+      state.failReason = reason;
+      audio.fail();
+      spawnDust(state.x, state.y - bike.wheelRadius, "#ff8b66", 16, 4.5);
+
+      const dist = state.manualDist;
+      const isNew = dist > 0.5 && saveBest(currentBikeKey, dist);
+      const best = loadBests()[currentBikeKey] || dist;
+      hudBest.textContent = `${best.toFixed(1)} m`;
+
+      modalTitle.textContent = isNew ? "NY REKORD! 🏆" : reason;
+      modalDist.textContent = `${dist.toFixed(1)} m`;
+      modalStats.innerHTML = `
+        Sykkel: <strong>${bike.name}</strong><br/>
+        Toppfart: <strong>${Math.round(state.maxSpeedKmh)} km/t</strong> · Hopp landet: <strong>${state.airCount}</strong><br/>
+        Rekord (${bike.name}): <strong>${best.toFixed(1)} m</strong>
+      `;
+      setTimeout(() => gameOverModal.classList.add("show"), 360);
+    }
+
+    // =========================================================================
+    // 2D TOUCH PAD + BRAKE + KEYBOARD INPUT
+    // =========================================================================
+    function updatePadVisual(rx, ry) {
+      // rx: -1..1 -> left..right; ry: -1 (low)..1 (high) -> bottom..top
+      const px = 50 + rx * 38;
+      const py = 50 - ry * 38;
+      padKnob.style.left = `${px}%`;
+      padKnob.style.top = `${py}%`;
+    }
+
+    function setPadFromClient(clientX, clientY) {
+      const rect = pad2d.getBoundingClientRect();
+      const nx = ((clientX - rect.left) / rect.width - 0.5) * 2.25;
+      const ny = -(((clientY - rect.top) / rect.height - 0.5) * 2.25);
+      input.rxTarget = Math.max(-1, Math.min(1, nx));
+      input.ryTarget = Math.max(-1, Math.min(1, ny));
+      updatePadVisual(input.rxTarget, input.ryTarget);
+    }
+
+    pad2d.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      audio.init();
+      input.padActive = true;
+      input.padPointerId = e.pointerId;
+      pad2d.setPointerCapture(e.pointerId);
+      setPadFromClient(e.clientX, e.clientY);
+    });
+    pad2d.addEventListener("pointermove", (e) => {
+      if (!input.padActive || e.pointerId !== input.padPointerId) return;
+      e.preventDefault();
+      setPadFromClient(e.clientX, e.clientY);
+    });
+    const endPad = (e) => {
+      if (e.pointerId !== input.padPointerId) return;
+      input.padActive = false;
+      input.padPointerId = null;
+      // Gently keep last position? No — smoothly return toward neutral so lifting finger centers naturally
+      input.rxTarget = 0;
+      input.ryTarget = 0;
+      updatePadVisual(0, 0);
+    };
+    pad2d.addEventListener("pointerup", endPad);
+    pad2d.addEventListener("pointercancel", endPad);
+
+    // Progressive Rear Brake lever (tap/hold ramps smoothly OR drag thumb up for direct % modulation!)
+    brakeBtn.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      audio.init();
+      input.brake = true;
+      input.brakePointerId = e.pointerId;
+      input.brakeStartY = e.clientY;
+      input.brakeTarget = null; // starts with smooth ramp until thumb drags
+      brakeBtn.setPointerCapture(e.pointerId);
+      brakeBtn.classList.add("pressed");
+      audio.brakeTap();
+    });
+    brakeBtn.addEventListener("pointermove", (e) => {
+      if (!input.brake || e.pointerId !== input.brakePointerId) return;
+      e.preventDefault();
+      const rect = brakeBtn.getBoundingClientRect();
+      // Only switch to direct vertical slider if finger actually moved > 8px
+      if (Math.abs(e.clientY - input.brakeStartY) > 8 || input.brakeTarget !== null) {
+        const pct = 1 - (e.clientY - rect.top) / rect.height;
+        input.brakeTarget = Math.max(0.08, Math.min(1, pct));
+      }
+    });
+    const endBrake = (e) => {
+      if (e.pointerId !== undefined && input.brakePointerId !== null && e.pointerId !== input.brakePointerId) return;
+      input.brake = false;
+      input.brakePointerId = null;
+      input.brakeTarget = null;
+      brakeBtn.classList.remove("pressed");
+    };
+    brakeBtn.addEventListener("pointerup", endBrake);
+    brakeBtn.addEventListener("pointercancel", endBrake);
+
+    // Keyboard support for desktop testing
+    window.addEventListener("keydown", (e) => {
+      if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) e.preventDefault();
+      audio.init();
+      if (e.code === "ArrowLeft" || e.code === "KeyA") input.keys.left = true;
+      if (e.code === "ArrowRight" || e.code === "KeyD") input.keys.right = true;
+      if (e.code === "ArrowUp" || e.code === "KeyW") input.keys.up = true;
+      if (e.code === "ArrowDown" || e.code === "KeyS") input.keys.down = true;
+      if (e.code === "Space" || e.code === "ShiftLeft") {
+        if (!input.keys.brake) audio.brakeTap();
+        input.keys.brake = true;
+        brakeBtn.classList.add("pressed");
+      }
+      if (e.code === "KeyR") resetRun();
+      if (e.code === "Enter" && state.phase === "failed") resetRun();
+    });
+    window.addEventListener("keyup", (e) => {
+      if (e.code === "ArrowLeft" || e.code === "KeyA") input.keys.left = false;
+      if (e.code === "ArrowRight" || e.code === "KeyD") input.keys.right = false;
+      if (e.code === "ArrowUp" || e.code === "KeyW") input.keys.up = false;
+      if (e.code === "ArrowDown" || e.code === "KeyS") input.keys.down = false;
+      if (e.code === "Space" || e.code === "ShiftLeft") {
+        input.keys.brake = false;
+        brakeBtn.classList.remove("pressed");
+      }
+    });
+
+    // Bike selector & buttons
+    document.querySelectorAll("[data-bike]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        audio.init();
+        currentBikeKey = btn.dataset.bike;
+        document.querySelectorAll("[data-bike]").forEach((b) => b.classList.toggle("active", b === btn));
+        btn.blur();
+        resetRun();
+      });
+    });
+    document.getElementById("btnGuide").addEventListener("click", (e) => {
+      showGuide = !showGuide;
+      e.target.classList.toggle("active", showGuide);
+      e.target.blur();
+    });
+    document.getElementById("btnGuide").classList.add("active");
+    document.getElementById("btnRestart").addEventListener("click", (e) => { e.target.blur(); resetRun(); });
+    document.getElementById("btnRetryModal").addEventListener("click", () => resetRun());
+
+    // =========================================================================
+    // PHYSICS SUB-STEPPER (Real coupled inverted-pendulum + pumping + terrain)
+    // =========================================================================
+    function stepPhysics(dt) {
+      // Smooth keyboard input into rxTarget / ryTarget when touch pad isn't held
+      if (!input.padActive) {
+        const kx = (input.keys.right ? 1 : 0) - (input.keys.left ? 1 : 0);
+        const ky = (input.keys.up ? 1 : 0) - (input.keys.down ? 1 : 0);
+        const rate = 11.5;
+        if (kx !== 0) {
+          const revBoost = (kx * input.rxTarget < 0) ? 2.0 : 1.0;
+          input.rxTarget = Math.max(-1, Math.min(1, input.rxTarget + kx * rate * revBoost * dt));
+        } else {
+          // Fast natural spring-back to neutral stance when releasing keys!
+          input.rxTarget *= Math.pow(0.0006, dt);
+          if (Math.abs(input.rxTarget) < 0.01) input.rxTarget = 0;
+        }
+        if (ky !== 0) input.ryTarget = Math.max(-1, Math.min(1, input.ryTarget + ky * rate * dt));
+        else input.ryTarget *= Math.pow(0.02, dt);
+        updatePadVisual(input.rxTarget, input.ryTarget);
+      }
+
+      if (state.phase === "failed") {
+        // Gentle coasting stop after fail
+        state.vx *= Math.pow(0.12, dt);
+        state.x += state.vx * dt;
+        const g = terrain.sample(state.x);
+        state.y = g.y + bike.wheelRadius;
+        return;
+      }
+
+      const braking = input.brake || input.keys.brake;
+
+      // Progressive brake pressure modulation (0..1):
+      // - Dragging thumb up/down on brake pad sets exact pressure directly
+      // - Holding Space or holding brake pad ramps smoothly from light feather (15%) to full bite (100%) over ~0.34s!
+      if (braking) {
+        if (input.brake && input.brakeTarget !== null) {
+          state.brakeLevel += (input.brakeTarget - state.brakeLevel) * Math.min(1, 28 * dt);
+        } else {
+          // Instant light feather (0.14) on initial touch, then smooth progressive ramp up to 1.0
+          if (state.brakeLevel < 0.14) state.brakeLevel = 0.14;
+          state.brakeLevel = Math.min(1.0, state.brakeLevel + 2.6 * dt);
+        }
+      } else {
+        state.brakeLevel = Math.max(0, state.brakeLevel - 16.0 * dt);
+      }
+      const effBrake = state.brakeLevel > 0.01 ? Math.pow(state.brakeLevel, 1.15) : 0;
+
+      // 1. Smooth rider body movement (snappy muscle response -> crisp inertial kick!)
+      const prevRx = state.rx;
+      const prevRy = state.ry;
+      const prevVrx = state.vrx;
+      const prevVry = state.vry;
+      const kMuscle = 34.0;
+      state.rx += (input.rxTarget - state.rx) * Math.min(1, kMuscle * dt);
+      state.ry += (input.ryTarget - state.ry) * Math.min(1, kMuscle * dt);
+      state.vrx = (state.rx - prevRx) / dt;
+      state.vry = (state.ry - prevRy) / dt;
+      const arx = Math.max(-24, Math.min(24, (state.vrx - prevVrx) / dt));
+      const ary = Math.max(-24, Math.min(24, (state.vry - prevVry) / dt));
+
+      // 2. Sample terrain under rear wheel
+      const rearGround = terrain.sample(state.x);
+      const slopeAng = Math.atan(rearGround.slope);
+      const cosS = Math.cos(slopeAng);
+      const sinS = Math.sin(slopeAng);
+
+      // Rear wheel contact check
+      const groundWheelY = rearGround.y + bike.wheelRadius;
+      const wasRearGrounded = state.rearGrounded;
+
+      if (state.y <= groundWheelY + 0.035 && state.vy <= state.vx * rearGround.slope + 1.8) {
+        // Check if cresting a steep lip fast enough to launch into the air!
+        // Normal acceleration required to follow concave-down curvature: v^2 * (-curv)
+        const requiredDownAccel = state.vx * state.vx * (-rearGround.curv);
+        const unloadBonus = Math.max(0, state.vry) * 2.2; // pulling up at a lip boosts pop!
+        const launchCondition = requiredDownAccel + unloadBonus > GRAV * cosS * 0.92 && state.vx > 5.0;
+
+        if (!launchCondition) {
+          if (!wasRearGrounded && state.airTime > 0.25) {
+            // Landed back on rear wheel from a jump!
+            state.suspComp = Math.min(1, Math.abs(state.vy) * 0.14);
+            if (state.phase === "manual") {
+              state.airCount++;
+              audio.landClean();
+              addFloatText(state.x, state.y + 1.8, "CLEAN LANDING! 🔥", "#4ce89a");
+              spawnDust(state.x, rearGround.y, "#c9a679", 10, 3.0);
+            }
+          }
+          state.rearGrounded = true;
+          state.airTime = 0;
+          state.y = groundWheelY;
+
+          // Tangent velocity along slope
+          let vTan = state.vx * cosS + state.vy * sinS;
+          // Gravity along slope (downhill accelerates!)
+          let aTan = -GRAV * sinS;
+
+          // REAL PUMPING PHYSICS:
+          // Pushing body DOWN (vry < 0) on a downhill backside or in a trough (curv > 0) converts into forward speed!
+          const pumpDown = Math.max(0, -state.vry);
+          if (rearGround.slope < -0.05 || rearGround.curv > 0.02) {
+            aTan += pumpDown * bike.pumpGain * (1.2 + Math.max(0, rearGround.curv * 14));
+          }
+          // Aerodynamic & rolling drag (crouching low reduces aero drag!)
+          const aeroFactor = 0.85 + (state.ry + 1) * 0.15;
+          aTan -= bike.drag * aeroFactor * vTan * Math.abs(vTan) + 0.14;
+
+          // Progressive rear brake scrubs speed proportionally to pressure
+          if (effBrake > 0) {
+            aTan -= bike.brakeDecel * effBrake;
+            if (Math.random() < 0.55 * effBrake) spawnDust(state.x, rearGround.y, "#d9c2a3", 1, 1.8);
+          }
+
+          vTan = Math.max(2.6, Math.min(22.0, vTan + aTan * dt));
+          state.vx = vTan * cosS;
+          state.vy = vTan * sinS;
+          state.wheelSpin += (vTan / bike.wheelRadius) * dt;
+          audio.freehubTick(vTan, dt);
+        } else {
+          // Launched into the air off a roller or kicker!
+          state.rearGrounded = false;
+          state.vy += Math.max(0, state.vry) * 0.85;
+          spawnDust(state.x, rearGround.y, "#d9c2a3", 8, 2.5);
+        }
+      } else {
+        state.rearGrounded = false;
+      }
+
+      if (!state.rearGrounded) {
+        state.airTime += dt;
+        state.vy -= GRAV * dt;
+        state.vx *= Math.pow(0.992, dt);
+        state.wheelSpin += (state.vx / bike.wheelRadius) * dt * 0.7;
+      }
+
+      // Advance rear axle position
+      state.x += state.vx * dt;
+      state.y += state.vy * dt;
+      state.suspComp = Math.max(0, state.suspComp - dt * 4.5);
+
+      // 3. PITCH / MANUAL BALANCE PHYSICS (Inverted Pendulum around Rear Axle!)
+      // Rider stays partially upright relative to gravity + gently tucks chest toward bars when leaning forward.
+      const comLocalX = bike.riderBaseX + state.rx * bike.riderRangeX;
+      const forwardTuck = 1.0 - Math.max(0, state.rx) * 0.18;
+      const comLocalY = (bike.riderBaseY + state.ry * bike.riderRangeY) * forwardTuck - state.suspComp * 0.12;
+
+      const effTheta = state.theta * 0.68;
+      const cosT = Math.cos(effTheta);
+      const sinT = Math.sin(effTheta);
+      const comWorldX = comLocalX * cosT - comLocalY * sinT;
+      const comWorldY = comLocalX * sinT + comLocalY * cosT;
+
+      // Effective inertia increases when standing tall (longer lever arm!)
+      const r2 = comLocalX * comLocalX + comLocalY * comLocalY;
+      const effInertia = bike.inertia * (0.65 + 0.45 * r2);
+
+      // Gravitational torque around rear axle (smooth, controllable rate):
+      const massTotal = 78.0; // rider + bike (kg)
+      let torque = -massTotal * GRAV * comWorldX * 0.56;
+
+      // Clean, controlled pull-up / forward-check impulse
+      const clampedVrx = Math.max(-5, Math.min(5, state.vrx));
+      torque += -clampedVrx * 5.0;
+
+      // When releasing BACK (rx returning toward neutral/forward), rider's arms & core
+      // naturally arrest any remaining backward rotation immediately!
+      if (state.rearGrounded && state.omega > 0 && input.rxTarget > -0.15) {
+        state.omega *= Math.pow(0.04, dt);
+      }
+
+      // Progressive hydraulic rear brake:
+      // Light feather (20-40%) gently checks backward drift; full grab (80-100%) slams front wheel down!
+      if (state.rearGrounded && effBrake > 0) {
+        if (state.omega > 0) {
+          state.omega *= Math.pow(Math.max(0.002, 1 - effBrake * 0.995), dt * 4.5);
+        }
+        torque -= bike.brakeTorque * effBrake * (state.phase === "manual" ? 1.35 : 0.9);
+      }
+
+      // Natural angular damping (calm, predictable feel — even calmer when crouched low!)
+      const crouchStability = 1.0 + Math.max(0, -state.ry) * 0.5;
+      const damping = (state.rearGrounded ? 4.8 : 1.8) * crouchStability;
+      torque -= state.omega * damping * (effInertia / 24.0);
+
+      // Subtle mid-air body-english control so you can level up for rear-wheel landings!
+      if (!state.rearGrounded) {
+        torque += -state.rx * 18.0;
+      }
+
+      state.omega += (torque / effInertia) * dt;
+      state.omega = Math.max(-2.5, Math.min(2.4, state.omega));
+      state.theta += state.omega * dt;
+
+      // 4. FRONT WHEEL CONTACT & MANUAL STATE MACHINE
+      const frontX = state.x + bike.wheelbase * Math.cos(state.theta);
+      const frontY = state.y + bike.wheelbase * Math.sin(state.theta);
+      const frontGround = terrain.sample(frontX);
+      const frontClearance = (frontY - bike.wheelRadius) - frontGround.y;
+
+      // Prevent front wheel from sinking below terrain
+      if (frontClearance <= 0) {
+        // Compute exact angle where front wheel rests on terrain
+        const targetTheta = Math.atan2((frontGround.y + bike.wheelRadius) - state.y, frontX - state.x);
+        if (state.theta < targetTheta) {
+          state.theta = targetTheta;
+          if (state.omega < 0) state.omega = 0;
+        }
+        state.frontGrounded = true;
+
+        // If we were ALREADY in an active manual -> Front wheel touched down = RUN OVER!
+        if (state.phase === "manual") {
+          triggerFail("Forhjulet tok nedi!");
+          return;
+        }
+      } else {
+        state.frontGrounded = false;
+        // Start the manual as soon as front wheel lifts cleanly (>14cm) above the trail!
+        if (state.phase === "rollin" && frontClearance > 0.14 && state.rearGrounded) {
+          state.phase = "manual";
+          state.manualStartX = state.x;
+          audio.manualStart();
+          statusBanner.style.opacity = "0";
+          hudDist.className = "dist-big";
+          addFloatText(state.x, state.y + 1.8, "MANUAL! 🚵", "#ffd66b");
+        }
+      }
+
+      // 5. LOOP-OUT CHECK (World pitch angle > 122° so steep downhills don't trigger early!)
+      const worldPitchDeg = (state.theta * 180) / Math.PI;
+      if (worldPitchDeg > 122) {
+        triggerFail("Loop-out! Tipp bakover 😅");
+        return;
+      }
+
+      // 6. UPDATE TELEMETRY
+      if (state.phase === "manual") {
+        state.manualDist = Math.max(0, state.x - state.manualStartX);
+      }
+      const speedKmh = Math.hypot(state.vx, state.vy) * 3.6;
+      if (speedKmh > state.maxSpeedKmh) state.maxSpeedKmh = speedKmh;
+
+      // Update particles & floating texts
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.vy -= GRAV * 0.45 * dt;
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.life -= dt;
+        if (pt.life <= 0) particles.splice(i, 1);
+      }
+      for (let i = floatTexts.length - 1; i >= 0; i--) {
+        const ft = floatTexts[i];
+        ft.y += 1.4 * dt;
+        ft.life -= dt;
+        if (ft.life <= 0) floatTexts.splice(i, 1);
+      }
+    }
+
+    // =========================================================================
+    // RENDERING (Crisp stylized alpine MTB trail + articulated bike & rider!)
+    // =========================================================================
+    function getScale() {
+      // Responsive pixels-per-meter so both phone & Mac have great downhill sightline!
+      return Math.max(46, Math.min(76, window.innerWidth / 14.5));
+    }
+
+    function worldToScreen(wx, wy, ppm) {
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      return {
+        sx: (wx - camX) * ppm + vw * 0.28,
+        sy: vh * 0.56 - (wy - camY) * ppm,
+      };
+    }
+
+    function hash01(n) {
+      const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+      return s - Math.floor(s);
+    }
+
+    function drawBackground(vw, vh) {
+      // Golden-hour alpine sky (Alto's Odyssey / Lonely Mountains vibe!)
+      const sky = ctx.createLinearGradient(0, 0, 0, vh);
+      sky.addColorStop(0, "#10253f");
+      sky.addColorStop(0.42, "#2a5473");
+      sky.addColorStop(0.76, "#c98562");
+      sky.addColorStop(1, "#f0c286");
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, vw, vh);
+
+      // Warm alpine sun + soft atmospheric halo
+      const sunX = vw * 0.76 - ((camX * 0.35) % 90);
+      const sunY = vh * 0.24;
+      const sg = ctx.createRadialGradient(sunX, sunY, 12, sunX, sunY, 210);
+      sg.addColorStop(0, "rgba(255, 250, 215, 0.92)");
+      sg.addColorStop(0.22, "rgba(255, 218, 145, 0.45)");
+      sg.addColorStop(0.6, "rgba(255, 168, 105, 0.14)");
+      sg.addColorStop(1, "rgba(255, 168, 105, 0)");
+      ctx.fillStyle = sg;
+      ctx.beginPath();
+      ctx.arc(sunX, sunY, 210, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Warm sunlit clouds
+      ctx.fillStyle = "rgba(255, 236, 210, 0.22)";
+      for (let i = 0; i < 6; i++) {
+        const cx = ((i * 270 - camX * 2.2 + worldClock * 5) % (vw + 260) + vw + 260) % (vw + 260) - 130;
+        const cy = vh * (0.14 + (i % 3) * 0.09);
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, 74, 18, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx + 38, cy - 8, 46, 15, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Far snow-capped jagged alpine peaks (parallax 0.06)
+      const peakSpacing = 240;
+      const firstPeak = Math.floor((camX * 4 - 240) / peakSpacing);
+      for (let pi = firstPeak; pi <= firstPeak + Math.ceil(vw / peakSpacing) + 2; pi++) {
+        const px = pi * peakSpacing - camX * 4;
+        const ph = 140 + hash01(pi * 3.7) * 120;
+        const pw = 180 + hash01(pi * 7.1) * 110;
+        const baseY = vh * 0.72;
+        const topY = baseY - ph;
+
+        // Shadowed right slope
+        ctx.fillStyle = "#2b4a66";
+        ctx.beginPath();
+        ctx.moveTo(px, topY);
+        ctx.lineTo(px + pw * 0.65, baseY);
+        ctx.lineTo(px - pw * 0.55, baseY);
+        ctx.closePath();
+        ctx.fill();
+
+        // Sunlit left ridge facet
+        ctx.fillStyle = "#486f8c";
+        ctx.beginPath();
+        ctx.moveTo(px, topY);
+        ctx.lineTo(px + pw * 0.08, baseY);
+        ctx.lineTo(px - pw * 0.55, baseY);
+        ctx.closePath();
+        ctx.fill();
+
+        // Crisp snow cap on tall peaks
+        if (ph > 175) {
+          ctx.fillStyle = "rgba(248, 245, 240, 0.78)";
+          ctx.beginPath();
+          ctx.moveTo(px, topY);
+          ctx.lineTo(px + pw * 0.16, topY + ph * 0.28);
+          ctx.lineTo(px + pw * 0.02, topY + ph * 0.22);
+          ctx.lineTo(px - pw * 0.14, topY + ph * 0.30);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+
+      // Soft valley mist band separating far peaks from midground forest
+      const mist = ctx.createLinearGradient(0, vh * 0.48, 0, vh * 0.78);
+      mist.addColorStop(0, "rgba(240, 200, 165, 0)");
+      mist.addColorStop(0.6, "rgba(240, 200, 165, 0.22)");
+      mist.addColorStop(1, "rgba(30, 58, 66, 0.35)");
+      ctx.fillStyle = mist;
+      ctx.fillRect(0, vh * 0.48, vw, vh * 0.32);
+
+      // Midground layered spruce ridge (parallax 0.18)
+      ctx.fillStyle = "#1d3d47";
+      ctx.beginPath();
+      ctx.moveTo(0, vh);
+      for (let x = 0; x <= vw + 22; x += 22) {
+        const wx = x + camX * 14;
+        const treeSpire = (hash01(Math.floor(wx / 22) * 1.9) > 0.45 ? -14 : 0);
+        const y = vh * 0.66 + Math.sin(wx * 0.0045) * 34 + treeSpire;
+        ctx.lineTo(x, y);
+      }
+      ctx.lineTo(vw, vh);
+      ctx.closePath();
+      ctx.fill();
+
+      // Near misty forest treeline (parallax 0.32)
+      ctx.fillStyle = "#132c33";
+      ctx.beginPath();
+      ctx.moveTo(0, vh);
+      for (let x = 0; x <= vw + 18; x += 18) {
+        const wx = x + camX * 26;
+        const treeSpire = (hash01(Math.floor(wx / 18) * 3.1) > 0.4 ? -18 : -3);
+        const y = vh * 0.74 + Math.sin(wx * 0.006 + 1.4) * 26 + treeSpire;
+        ctx.lineTo(x, y);
+      }
+      ctx.lineTo(vw, vh);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    function drawTrailScenery(xMin, xMax, ppm) {
+      // Trail-side Nordic spruce trees & boulders planted right along the slope behind the rider!
+      const startTree = Math.floor(xMin / 4.5);
+      const endTree = Math.ceil(xMax / 4.5);
+      for (let ti = startTree; ti <= endTree; ti++) {
+        if (hash01(ti * 13.7) < 0.36) continue;
+        const wx = ti * 4.5 + hash01(ti * 5.3) * 3.2;
+        const s = terrain.sample(wx);
+        const p = worldToScreen(wx, s.y, ppm);
+
+        if (hash01(ti * 9.1) > 0.25) {
+          // Layered stylized Nordic spruce tree
+          const th = (2.1 + hash01(ti * 7.7) * 1.9) * ppm;
+          const tw = th * 0.34;
+          // Trunk
+          ctx.fillStyle = "#3a271b";
+          ctx.fillRect(p.sx - 3, p.sy - th * 0.25, 6, th * 0.28);
+          // 3 tiered pine boughs (sunlit left, dark right)
+          for (let tier = 0; tier < 3; tier++) {
+            const ty = p.sy - th * (0.22 + tier * 0.26);
+            const tierH = th * 0.36;
+            const tierW = tw * (1 - tier * 0.22);
+            ctx.fillStyle = "#163d34";
+            ctx.beginPath();
+            ctx.moveTo(p.sx, ty - tierH);
+            ctx.lineTo(p.sx + tierW, ty);
+            ctx.lineTo(p.sx - tierW, ty);
+            ctx.closePath();
+            ctx.fill();
+            // Sunlit left side
+            ctx.fillStyle = "#225946";
+            ctx.beginPath();
+            ctx.moveTo(p.sx, ty - tierH);
+            ctx.lineTo(p.sx + tierW * 0.1, ty);
+            ctx.lineTo(p.sx - tierW, ty);
+            ctx.closePath();
+            ctx.fill();
+          }
+        } else {
+          // Mossy trail-side alpine boulder
+          const br = (0.35 + hash01(ti * 11.3) * 0.35) * ppm;
+          ctx.fillStyle = "#4d595e";
+          ctx.beginPath();
+          ctx.ellipse(p.sx, p.sy - br * 0.35, br, br * 0.65, 0, Math.PI, 0);
+          ctx.fill();
+          ctx.fillStyle = "#6e7d82";
+          ctx.beginPath();
+          ctx.ellipse(p.sx - br * 0.22, p.sy - br * 0.5, br * 0.5, br * 0.28, -0.2, Math.PI, 0);
+          ctx.fill();
+        }
+      }
+
+      // Trail feature wooden warning signs (Kuler / Brattparti / Hopp!)
+      for (const feat of terrain.features) {
+        const wx = feat.x - 4.0;
+        if (wx < xMin - 2 || wx > xMax + 2) continue;
+        const s = terrain.sample(wx);
+        const p = worldToScreen(wx, s.y, ppm);
+        ctx.strokeStyle = "#5c3f26";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(p.sx, p.sy);
+        ctx.lineTo(p.sx, p.sy - 34);
+        ctx.stroke();
+
+        ctx.fillStyle = "#e8a838";
+        ctx.beginPath();
+        ctx.roundRect(p.sx - 28, p.sy - 50, 56, 18, 4);
+        ctx.fill();
+        ctx.fillStyle = "#1c1306";
+        ctx.font = "800 9.5px -apple-system, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(feat.label.toUpperCase(), p.sx, p.sy - 38);
+      }
+    }
+
+    function drawTerrain(vw, vh, ppm) {
+      const xMin = camX - (vw * 0.35) / ppm;
+      const xMax = camX + (vw * 0.85) / ppm;
+      const step = 0.26;
+
+      // Trail-side trees & signs right behind the trail surface
+      drawTrailScenery(xMin, xMax, ppm);
+
+      // Rich layered earth & rock body fill
+      ctx.save();
+      ctx.beginPath();
+      let first = true;
+      for (let wx = xMin; wx <= xMax; wx += step) {
+        const s = terrain.sample(wx);
+        const p = worldToScreen(wx, s.y, ppm);
+        if (first) { ctx.moveTo(p.sx, p.sy); first = false; }
+        else ctx.lineTo(p.sx, p.sy);
+      }
+      ctx.lineTo(vw + 20, vh + 20);
+      ctx.lineTo(-20, vh + 20);
+      ctx.closePath();
+
+      const dirtGrad = ctx.createLinearGradient(0, vh * 0.35, 0, vh);
+      dirtGrad.addColorStop(0, "#6e4b30");
+      dirtGrad.addColorStop(0.35, "#473120");
+      dirtGrad.addColorStop(0.75, "#2b2018");
+      dirtGrad.addColorStop(1, "#18120e");
+      ctx.fillStyle = dirtGrad;
+      ctx.fill();
+
+      // Embedded stylized pebbles & rock strata inside the earth cut
+      ctx.clip();
+      const firstRock = Math.floor(xMin / 2.2);
+      const endRock = Math.ceil(xMax / 2.2);
+      ctx.fillStyle = "rgba(20, 12, 7, 0.32)";
+      for (let ri = firstRock; ri <= endRock; ri++) {
+        const rx = ri * 2.2 + hash01(ri * 4.1) * 1.6;
+        const s = terrain.sample(rx);
+        const depth = 0.45 + hash01(ri * 8.3) * 1.8;
+        const p = worldToScreen(rx, s.y - depth, ppm);
+        ctx.beginPath();
+        ctx.ellipse(p.sx, p.sy, 10 + hash01(ri * 2.3) * 16, 6 + hash01(ri * 6.7) * 7, (hash01(ri) - 0.5) * 0.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // Packed singletrack brown dirt trail ribbon
+      ctx.strokeStyle = "#b58453";
+      ctx.lineWidth = Math.max(7, ppm * 0.16);
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      first = true;
+      for (let wx = xMin; wx <= xMax; wx += step) {
+        const s = terrain.sample(wx);
+        const p = worldToScreen(wx, s.y, ppm);
+        if (first) { ctx.moveTo(p.sx, p.sy + 4); first = false; }
+        else ctx.lineTo(p.sx, p.sy + 4);
+      }
+      ctx.stroke();
+
+      // Lush green grass/moss edge along the singletrack lip
+      ctx.strokeStyle = "#48c76c";
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      first = true;
+      for (let wx = xMin; wx <= xMax; wx += step) {
+        const s = terrain.sample(wx);
+        const p = worldToScreen(wx, s.y, ppm);
+        if (first) { ctx.moveTo(p.sx, p.sy + 1); first = false; }
+        else ctx.lineTo(p.sx, p.sy + 1);
+      }
+      ctx.stroke();
+
+      // Distance signs every 25m once manual has started
+      if (state.phase !== "rollin") {
+        const firstMark = Math.max(25, Math.floor((xMin - state.manualStartX) / 25) * 25);
+        for (let m = firstMark; m <= xMax - state.manualStartX; m += 25) {
+          if (m <= 0) continue;
+          const wx = state.manualStartX + m;
+          const s = terrain.sample(wx);
+          const p = worldToScreen(wx, s.y, ppm);
+          ctx.strokeStyle = "#8a6642";
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(p.sx, p.sy);
+          ctx.lineTo(p.sx, p.sy - 36);
+          ctx.stroke();
+
+          ctx.fillStyle = "rgba(18, 32, 38, 0.88)";
+          ctx.beginPath();
+          ctx.roundRect(p.sx - 22, p.sy - 54, 44, 20, 5);
+          ctx.fill();
+          ctx.fillStyle = "#e6f5f2";
+          ctx.font = "700 11px -apple-system, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(`${m}m`, p.sx, p.sy - 40);
+        }
+
+        // Personal Best flag right on the trail!
+        const best = loadBests()[currentBikeKey] || 0;
+        if (best > 5) {
+          const wx = state.manualStartX + best;
+          if (wx >= xMin && wx <= xMax) {
+            const s = terrain.sample(wx);
+            const p = worldToScreen(wx, s.y, ppm);
+            ctx.strokeStyle = "#ffd66b";
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(p.sx, p.sy);
+            ctx.lineTo(p.sx, p.sy - 66);
+            ctx.stroke();
+            ctx.fillStyle = "#ffd66b";
+            ctx.beginPath();
+            ctx.moveTo(p.sx, p.sy - 66);
+            ctx.lineTo(p.sx + 38, p.sy - 56);
+            ctx.lineTo(p.sx, p.sy - 44);
+            ctx.closePath();
+            ctx.fill();
+            ctx.fillStyle = "#1a1204";
+            ctx.font = "800 9px -apple-system, sans-serif";
+            ctx.textAlign = "left";
+            ctx.fillText("PB", p.sx + 6, p.sy - 52);
+          }
+        }
+      }
+    }
+
+    function drawBikeAndRider(ppm) {
+      const rPos = worldToScreen(state.x, state.y, ppm);
+      const wheelR = bike.wheelRadius * ppm;
+      const wb = bike.wheelbase * ppm;
+
+      // Optional Balance Point Guide (vertical plumb line from Center of Mass to rear axle!)
+      if (showGuide) {
+        const comLocalX = bike.riderBaseX + state.rx * bike.riderRangeX;
+        const forwardTuck = 1.0 - Math.max(0, state.rx) * 0.18;
+        const comLocalY = (bike.riderBaseY + state.ry * bike.riderRangeY) * forwardTuck - state.suspComp * 0.12;
+        const effTheta = state.theta * 0.68;
+        const cosT = Math.cos(effTheta);
+        const sinT = Math.sin(effTheta);
+        const comWorldX = comLocalX * cosT - comLocalY * sinT;
+        const comWorldY = comLocalX * sinT + comLocalY * cosT;
+        const comScreen = worldToScreen(state.x + comWorldX, state.y + comWorldY, ppm);
+
+        const inSweetSpot = Math.abs(comWorldX) < 0.085;
+        ctx.save();
+        ctx.setLineDash([4, 4]);
+        ctx.strokeStyle = inSweetSpot ? "rgba(76, 232, 154, 0.85)" : (comWorldX < 0 ? "rgba(255, 95, 105, 0.75)" : "rgba(255, 214, 107, 0.65)");
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(comScreen.sx, comScreen.sy);
+        ctx.lineTo(comScreen.sx, rPos.sy);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Plumb dot at CoM
+        ctx.fillStyle = inSweetSpot ? "#4ce89a" : (comWorldX < 0 ? "#ff5f69" : "#ffd66b");
+        ctx.beginPath();
+        ctx.arc(comScreen.sx, comScreen.sy, 5.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Dynamic contact shadow on the trail right beneath the rear wheel
+      const rearG = terrain.sample(state.x);
+      const groundDist = Math.max(0, (state.y - bike.wheelRadius) - rearG.y);
+      if (groundDist < 3.0) {
+        const shP = worldToScreen(state.x, rearG.y, ppm);
+        const s = Math.max(0.25, 1 - groundDist / 3.0);
+        ctx.save();
+        ctx.translate(shP.sx, shP.sy + 3);
+        ctx.rotate(-Math.atan(rearG.slope));
+        ctx.fillStyle = `rgba(0, 0, 0, ${0.38 * s})`;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, wheelR * 1.15 * s, 5 * s, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      ctx.save();
+      ctx.translate(rPos.sx, rPos.sy);
+      // Canvas Y is downward, so positive physics theta rotates CCW (-state.theta)!
+      ctx.rotate(-state.theta);
+
+      // Helper to draw detailed MTB wheel (knobby tire, rim, brake rotor, glowing caliper, spokes)
+      const drawWheel = (cx, cy, isRear) => {
+        ctx.save();
+        ctx.translate(cx, cy);
+        // Outer knobby tire tread lugs
+        ctx.strokeStyle = "#171a1e";
+        ctx.lineWidth = Math.max(6, wheelR * 0.24);
+        ctx.beginPath();
+        ctx.arc(0, 0, wheelR * 0.87, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Spinning tire tread knobs
+        ctx.fillStyle = "#111316";
+        for (let k = 0; k < 14; k++) {
+          const a = state.wheelSpin + (k * Math.PI * 2) / 14;
+          ctx.beginPath();
+          ctx.arc(Math.cos(a) * wheelR * 0.99, Math.sin(a) * wheelR * 0.99, 2.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Rim with subtle tanwall / metallic accent
+        ctx.strokeStyle = "#3a424a";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(0, 0, wheelR * 0.72, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Spokes
+        ctx.strokeStyle = "rgba(220, 232, 240, 0.38)";
+        ctx.lineWidth = 1.1;
+        for (let i = 0; i < 8; i++) {
+          const a = state.wheelSpin + (i * Math.PI) / 4;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(a) * wheelR * 0.7, Math.sin(a) * wheelR * 0.7);
+          ctx.lineTo(-Math.cos(a) * wheelR * 0.7, -Math.sin(a) * wheelR * 0.7);
+          ctx.stroke();
+        }
+
+        // Hydraulic disc brake rotor (glows warm red when braking!)
+        ctx.strokeStyle = isRear && state.brakeLevel > 0.08
+          ? `rgba(255, ${Math.round(140 - state.brakeLevel * 90)}, 80, 0.95)`
+          : "rgba(210, 222, 230, 0.75)";
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(0, 0, wheelR * 0.34, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Hub
+        ctx.fillStyle = bike.accent;
+        ctx.beginPath();
+        ctx.arc(0, 0, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      };
+
+      // Wheels
+      drawWheel(0, 0, true);
+      drawWheel(wb, 0, false);
+
+      // Bike Frame Geometry
+      const suspDrop = state.suspComp * bike.suspTravel * ppm * 0.9;
+      const bb = { x: wb * 0.37, y: 2 + suspDrop * 0.45 };
+      const seatTop = { x: wb * 0.28, y: -wb * 0.40 + suspDrop * 0.4 };
+      const headTop = { x: wb * 0.76, y: -wb * 0.50 + suspDrop * 0.25 };
+      const bars = { x: wb * 0.79, y: -wb * 0.57 + suspDrop * 0.25 };
+
+      // Drivetrain: Chain + chainring
+      ctx.strokeStyle = "#4b5563";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(0, -4); ctx.lineTo(bb.x, bb.y - 7);
+      ctx.moveTo(0, 4); ctx.lineTo(bb.x, bb.y + 7);
+      ctx.stroke();
+      ctx.fillStyle = "#1f2937";
+      ctx.beginPath();
+      ctx.arc(bb.x, bb.y, 7.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Full-suspension rear shock on Trail bike!
+      if (currentBikeKey === "trail") {
+        ctx.strokeStyle = "#e0b65c";
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.moveTo(wb * 0.34, -wb * 0.22 + suspDrop * 0.4);
+        ctx.lineTo(wb * 0.52, -wb * 0.34 + suspDrop * 0.3);
+        ctx.stroke();
+      }
+      // Water bottle on XCO bike!
+      if (currentBikeKey === "xco") {
+        ctx.fillStyle = "#e6f5ff";
+        ctx.save();
+        ctx.translate(wb * 0.54, -wb * 0.22);
+        ctx.rotate(-0.62);
+        ctx.beginPath();
+        ctx.roundRect(-4, -10, 8, 16, 3);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Main MTB Frame
+      ctx.strokeStyle = bike.color;
+      ctx.lineWidth = currentBikeKey === "dirt" ? 5.5 : 4.8;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      ctx.moveTo(0, 0); ctx.lineTo(bb.x, bb.y);
+      ctx.moveTo(0, 0); ctx.lineTo(seatTop.x, seatTop.y + 8);
+      ctx.moveTo(bb.x, bb.y); ctx.lineTo(seatTop.x, seatTop.y);
+      ctx.moveTo(bb.x, bb.y); ctx.lineTo(headTop.x, headTop.y + 10);
+      ctx.moveTo(seatTop.x, seatTop.y + 4); ctx.lineTo(headTop.x, headTop.y);
+      ctx.stroke();
+
+      // Suspension fork (lowers + Kashima stanchions)
+      ctx.strokeStyle = "#1d242b";
+      ctx.lineWidth = 5.5;
+      ctx.beginPath();
+      ctx.moveTo(wb, 0);
+      ctx.lineTo(headTop.x, headTop.y);
+      ctx.stroke();
+      ctx.strokeStyle = "#e8be63";
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(headTop.x, headTop.y);
+      ctx.lineTo(headTop.x + (wb - headTop.x) * 0.38, headTop.y * 0.62);
+      ctx.stroke();
+
+      // Dropper saddle & stem/riser bars
+      ctx.strokeStyle = "#14181c";
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(seatTop.x - 11, seatTop.y - 3);
+      ctx.lineTo(seatTop.x + 8, seatTop.y - 3);
+      ctx.stroke();
+      ctx.strokeStyle = "#222930";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(headTop.x, headTop.y);
+      ctx.lineTo(bars.x, bars.y);
+      ctx.stroke();
+
+      // =======================================================================
+      // ARTICULATED MTB RIDER (helmet, goggles, backpack, knee pads, MTB shoes!)
+      // =======================================================================
+      const hipX = bb.x + (state.rx * 0.56 - 0.04) * ppm;
+      const hipY = bb.y - (0.56 + state.ry * 0.28) * ppm;
+      const shX = hipX + (0.28 + state.rx * 0.12) * ppm;
+      const shY = hipY - (0.38 + state.ry * 0.10) * ppm;
+
+      const drawLimb = (ax, ay, bx, by, len1, len2, bendDir, color, width, kneeColor = null) => {
+        const dx = bx - ax;
+        const dy = by - ay;
+        const d = Math.max(0.01, Math.min(len1 + len2 - 1, Math.hypot(dx, dy)));
+        const cosA = Math.max(-1, Math.min(1, (len1 * len1 + d * d - len2 * len2) / (2 * len1 * d)));
+        const baseAng = Math.atan2(dy, dx);
+        const jointAng = baseAng + bendDir * Math.acos(cosA);
+        const jx = ax + Math.cos(jointAng) * len1;
+        const jy = ay + Math.sin(jointAng) * len1;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.beginPath();
+        ctx.moveTo(ax, ay);
+        ctx.lineTo(jx, jy);
+        ctx.lineTo(bx, by);
+        ctx.stroke();
+        if (kneeColor) {
+          ctx.fillStyle = kneeColor;
+          ctx.beginPath();
+          ctx.arc(jx, jy, width * 0.58, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      };
+
+      const thigh = 0.44 * ppm;
+      const shin = 0.44 * ppm;
+      const uArm = 0.34 * ppm;
+      const fArm = 0.34 * ppm;
+
+      // Back arm & back leg (darker for depth)
+      drawLimb(shX - 2, shY + 2, bars.x - 2, bars.y + 1, uArm, fArm, 1, "#263340", 5.2);
+      drawLimb(hipX - 2, hipY, bb.x - 5, bb.y + 3, thigh, shin, -1, "#1a2433", 7.2, "#111827");
+
+      // Small trail hydration pack on rider's back
+      ctx.strokeStyle = "#1f2937";
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.moveTo(hipX - 6, hipY - 8);
+      ctx.lineTo(shX - 7, shY + 3);
+      ctx.stroke();
+
+      // Torso (MTB jersey)
+      ctx.strokeStyle = bike.color;
+      ctx.lineWidth = 12;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(hipX, hipY);
+      ctx.lineTo(shX, shY);
+      ctx.stroke();
+
+      // Front leg + knee pad + MTB shoe
+      drawLimb(hipX + 2, hipY, bb.x + 5, bb.y - 2, thigh, shin, -1, "#2e3d52", 7.8, "#161d29");
+      ctx.fillStyle = "#e5e7eb";
+      ctx.beginPath();
+      ctx.ellipse(bb.x + 7, bb.y - 1, 7, 3.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Front arm + glove on grip
+      drawLimb(shX, shY, bars.x, bars.y, uArm, fArm, 1, "#f0c199", 5.8);
+      ctx.fillStyle = "#161a1d";
+      ctx.beginPath();
+      ctx.arc(bars.x, bars.y, 4, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Head, Enduro Helmet, Visor & Goggles
+      const headX = shX + 0.08 * ppm;
+      const headY = shY - 0.17 * ppm;
+      ctx.fillStyle = "#f0c199";
+      ctx.beginPath();
+      ctx.arc(headX, headY, 9.5, 0, Math.PI * 2);
+      ctx.fill();
+      // Helmet shell
+      ctx.fillStyle = bike.accent;
+      ctx.beginPath();
+      ctx.arc(headX - 1, headY - 2, 11.2, Math.PI * 0.88, Math.PI * 2.08);
+      ctx.closePath();
+      ctx.fill();
+      // Goggles strap + tinted lens
+      ctx.fillStyle = "#14181c";
+      ctx.fillRect(headX + 4, headY - 4, 6.5, 4.5);
+      ctx.fillStyle = "#38bdf8";
+      ctx.fillRect(headX + 6, headY - 3.2, 4, 3);
+      // Helmet visor
+      ctx.strokeStyle = "#161a1d";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(headX + 6, headY - 6);
+      ctx.lineTo(headX + 16, headY - 4.5);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    function drawParticlesAndTexts(ppm) {
+      for (const pt of particles) {
+        const p = worldToScreen(pt.x, pt.y, ppm);
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(p.sx, p.sy, pt.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      for (const ft of floatTexts) {
+        const p = worldToScreen(ft.x, ft.y, ppm);
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, ft.life * 1.4);
+        ctx.font = "900 17px -apple-system, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#000";
+        ctx.fillText(ft.text, p.sx + 1, p.sy + 1);
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, p.sx, p.sy);
+        ctx.restore();
+      }
+    }
+
+    function render() {
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const ppm = getScale();
+
+      // Smooth predictive camera looking ahead downhill!
+      const lookAheadX = Math.min(4.8, state.vx * 0.34);
+      const targetCamX = state.x + lookAheadX;
+      const targetCamY = state.y + 0.55;
+      camX += (targetCamX - camX) * 0.14;
+      camY += (targetCamY - camY) * 0.12;
+
+      drawBackground(vw, vh);
+      drawTerrain(vw, vh, ppm);
+      drawBikeAndRider(ppm);
+      drawParticlesAndTexts(ppm);
+
+      // Update live HUD & progressive brake meter
+      brakeFill.style.height = `${Math.round(state.brakeLevel * 100)}%`;
+      if (state.phase === "manual") {
+        hudDist.textContent = `${state.manualDist.toFixed(1)} m`;
+      }
+      const kmh = Math.hypot(state.vx, state.vy) * 3.6;
+      hudSpeed.textContent = `${Math.round(kmh)} km/t`;
+      const sl = terrain.sample(state.x).slope * 100;
+      hudSlope.textContent = `${sl > 0 ? "+" : ""}${Math.round(sl)}%`;
+    }
+
+    // =========================================================================
+    // MAIN LOOP (Fixed 120Hz physics sub-stepping for rock-solid balance!)
+    // =========================================================================
+    let lastTime = performance.now();
+    let acc = 0;
+    const FIXED_DT = 1 / 120;
+
+    function loop(now) {
+      const dt = Math.min(0.04, (now - lastTime) / 1000);
+      lastTime = now;
+      worldClock += dt;
+      acc += dt;
+
+      while (acc >= FIXED_DT) {
+        stepPhysics(FIXED_DT);
+        acc -= FIXED_DT;
+      }
+
+      render();
+      requestAnimationFrame(loop);
+    }
+
+    resetRun();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Games — Frode</title>
+  <style>
+    :root {
+      --bg: #0c161d;
+      --card: rgba(20, 34, 44, 0.85);
+      --border: rgba(255, 255, 255, 0.12);
+      --accent: #ff7a33;
+      --green: #4ce89a;
+      --text: #f2f7f6;
+      --muted: #98b0b8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at top, #183244 0%, #091218 100%);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px 18px 60px;
+    }
+    header {
+      text-align: center;
+      max-width: 640px;
+      margin-bottom: 36px;
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: clamp(2rem, 6vw, 2.8rem);
+      font-weight: 900;
+      letter-spacing: -0.02em;
+      background: linear-gradient(135deg, #ffffff 0%, #7affbf 60%, #ff9d5c 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    header p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 1rem;
+      line-height: 1.5;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+      gap: 20px;
+      width: 100%;
+      max-width: 960px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      text-decoration: none;
+      color: inherit;
+      transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.35);
+    }
+    .card:hover {
+      transform: translateY(-4px);
+      border-color: rgba(110, 235, 180, 0.5);
+      box-shadow: 0 20px 44px rgba(0, 0, 0, 0.45);
+    }
+    .emoji {
+      font-size: 2.6rem;
+      line-height: 1;
+    }
+    .card h2 {
+      margin: 0;
+      font-size: 1.35rem;
+      font-weight: 800;
+    }
+    .card p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.92rem;
+      line-height: 1.5;
+      flex: 1;
+    }
+    .tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .tag {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      color: #d6e6eb;
+    }
+    .cta-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 6px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      font-weight: 700;
+      font-size: 0.9rem;
+      color: var(--green);
+    }
+    .alt-link {
+      font-size: 0.78rem;
+      color: var(--muted);
+      text-decoration: underline;
+      margin-top: -6px;
+      align-self: flex-start;
+    }
+    .alt-link:hover { color: #fff; }
+    footer {
+      margin-top: 48px;
+      font-size: 0.8rem;
+      color: rgba(255, 255, 255, 0.35);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>AI Games</h1>
+    <p>Småspill og fysikk-eksperimenter bygget i HTML5 &amp; WebGL — fungerer rett i nettleseren på både mobil og PC.</p>
+  </header>
+
+  <main class="grid">
+    <div class="card" style="cursor:default;">
+      <a href="manual-spill/webgl.html" style="text-decoration:none; color:inherit; display:flex; flex-direction:column; gap:12px; flex:1;">
+        <div class="emoji">🚵</div>
+        <h2>MANUAL! 3D</h2>
+        <p>Hold en terrengsykkel-manual så langt som mulig nedover kuler, brattpartier og hopp. Ekte 120 Hz balansefysikk, progressiv bakbrems og dynamisk rockemusikk!</p>
+        <div class="tags">
+          <span class="tag">WebGL / Three.js</span>
+          <span class="tag">Mobil &amp; PC</span>
+          <span class="tag">3 sykler</span>
+        </div>
+        <div class="cta-row">
+          <span>Spill 3D-versjon →</span>
+        </div>
+      </a>
+      <a class="alt-link" href="manual-spill/index.html">Prøv også 2D Canvas-versjonen</a>
+    </div>
+
+    <a class="card" href="froskespill/index.html">
+      <div class="emoji">🐸</div>
+      <h2>Froskehopp</h2>
+      <p>Lade-hopp tidsløp gjennom 10 løyper med vannliljer, vegg-klatring, oppdrift-vind, sprett-sopper, håndmalt Donkey Kong-stil og PB-spøkelse!</p>
+      <div class="tags">
+        <span class="tag">HTML5 Canvas</span>
+        <span class="tag">10 baner</span>
+        <span class="tag">Ghost Replay</span>
+      </div>
+      <div class="cta-row">
+        <span>Spill nå →</span>
+      </div>
+    </a>
+
+    <a class="card" href="askeladden-quiz/index.html">
+      <div class="emoji">👑</div>
+      <h2>Askeladdens Norgesquiz</h2>
+      <p>Quiz-spill om Norge inspirert av Askeladden.</p>
+      <div class="tags">
+        <span class="tag">Quiz</span>
+        <span class="tag">Mobil &amp; PC</span>
+      </div>
+      <div class="cta-row">
+        <span>Spill nå →</span>
+      </div>
+    </a>
+  </main>
+
+  <footer>Bygget for moro skyld · GitHub Pages</footer>
+</body>
+</html>

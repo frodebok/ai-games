@@ -1,0 +1,1672 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>MANUAL! 3D — WebGL MTB</title>
+  <style>
+    :root {
+      --panel: rgba(14, 22, 28, 0.66);
+      --border: rgba(255, 255, 255, 0.16);
+      --accent: #ff7a33;
+      --green: #4ce89a;
+      --text: #f5f9f8;
+      --muted: #b0c4ca;
+    }
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; touch-action: none; }
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #142333; color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif; }
+    #viewport { position: fixed; inset: 0; width: 100%; height: 100%; }
+
+    .hud-top {
+      position: fixed;
+      top: max(12px, env(safe-area-inset-top));
+      left: max(14px, env(safe-area-inset-left));
+      right: max(14px, env(safe-area-inset-right));
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
+      pointer-events: none; z-index: 10;
+    }
+    .hud-left { display: flex; align-items: center; gap: 10px; }
+    .speedo-card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 16px;
+      padding: 6px 10px 4px; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      width: 86px; height: 74px; position: relative;
+    }
+    .speedo-svg { width: 72px; height: 48px; overflow: visible; }
+    .speedo-val {
+      position: absolute; bottom: 13px; font-size: 1.15rem; font-weight: 900;
+      font-variant-numeric: tabular-nums; line-height: 1; color: #fff;
+    }
+    .speedo-unit {
+      position: absolute; bottom: 3px; font-size: 0.58rem; font-weight: 700;
+      color: var(--muted); letter-spacing: 0.04em; text-transform: uppercase;
+    }
+    .hud-meter {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 16px;
+      padding: 10px 16px; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    }
+    .dist-big {
+      font-size: clamp(1.6rem, 4.5vw, 2.3rem); font-weight: 900; font-variant-numeric: tabular-nums;
+      line-height: 1; color: var(--green); letter-spacing: -0.02em;
+    }
+    .dist-big.waiting { color: #ffd66b; }
+    .sub-row { display: flex; gap: 12px; font-size: 0.78rem; color: var(--muted); margin-top: 4px; font-variant-numeric: tabular-nums; }
+    .sub-row strong { color: #fff; }
+    .pb-countdown {
+      margin-top: 5px; font-size: 0.76rem; font-weight: 800; font-variant-numeric: tabular-nums;
+      color: #ffd66b; letter-spacing: 0.01em;
+    }
+    .pb-countdown.beaten { color: #4ce89a; }
+
+    .top-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; pointer-events: auto; }
+    .pill-btn {
+      background: var(--panel); color: var(--text); border: 1px solid var(--border);
+      border-radius: 11px; padding: 7px 11px; font-size: 0.78rem; font-weight: 700; cursor: pointer;
+      backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    }
+    .pill-btn.active { background: var(--accent); color: #1a0b04; border-color: var(--accent); }
+    .pill-btn:active { transform: scale(0.95); }
+
+    .status-banner {
+      position: fixed; top: 84px; left: 50%; transform: translateX(-50%);
+      background: rgba(12, 20, 26, 0.72); border: 1px solid rgba(255, 214, 107, 0.35);
+      color: #ffe599; padding: 6px 15px; border-radius: 999px; font-size: 0.82rem; font-weight: 700;
+      pointer-events: none; transition: opacity 0.25s; white-space: nowrap; z-index: 9;
+    }
+
+    /* Balance sweet-spot slim bar */
+    .balance-bar {
+      position: fixed; top: max(14px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
+      width: 140px; height: 8px; border-radius: 999px;
+      background: rgba(10, 18, 24, 0.65); border: 1px solid rgba(255,255,255,0.18);
+      pointer-events: none; z-index: 10; overflow: hidden;
+    }
+    .balance-sweet {
+      position: absolute; left: 42%; width: 16%; top: 0; bottom: 0;
+      background: rgba(76, 232, 154, 0.4);
+    }
+    .balance-dot {
+      position: absolute; top: -1px; width: 10px; height: 10px; margin-left: -5px;
+      border-radius: 50%; background: #4ce89a; left: 50%;
+      box-shadow: 0 0 8px rgba(76, 232, 154, 0.9);
+    }
+
+    .touch-controls {
+      position: fixed;
+      bottom: max(16px, env(safe-area-inset-bottom));
+      left: max(16px, env(safe-area-inset-left));
+      right: max(16px, env(safe-area-inset-right));
+      display: flex; justify-content: space-between; align-items: flex-end;
+      pointer-events: none; z-index: 12;
+    }
+    .brake-btn {
+      pointer-events: auto; position: relative; overflow: hidden;
+      width: clamp(78px, 18vw, 106px); height: clamp(114px, 25vw, 146px);
+      border-radius: 22px; background: rgba(95, 18, 28, 0.44);
+      border: 2px solid rgba(255, 110, 120, 0.6); color: #ffdce0;
+      font-size: 0.76rem; font-weight: 800; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 3px;
+      backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    }
+    .brake-fill {
+      position: absolute; left: 0; right: 0; bottom: 0; height: 0%;
+      background: linear-gradient(to top, rgba(255, 65, 80, 0.88), rgba(255, 145, 90, 0.78));
+      pointer-events: none;
+    }
+    .brake-btn > span { position: relative; z-index: 2; }
+
+    .pad-2d {
+      pointer-events: auto; position: relative;
+      width: clamp(144px, 33vw, 188px); height: clamp(144px, 33vw, 188px);
+      border-radius: 26px; background: rgba(14, 24, 30, 0.5);
+      border: 2px solid rgba(110, 235, 180, 0.42);
+      backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+      overflow: hidden;
+    }
+    .pad-cross-x, .pad-cross-y { position: absolute; background: rgba(255,255,255,0.14); pointer-events: none; }
+    .pad-cross-x { left: 10%; right: 10%; top: 50%; height: 1px; }
+    .pad-cross-y { top: 10%; bottom: 10%; left: 50%; width: 1px; }
+    .pad-label { position: absolute; font-size: 0.62rem; font-weight: 700; color: rgba(255,255,255,0.44); pointer-events: none; }
+    .pad-label.top { top: 6px; left: 50%; transform: translateX(-50%); }
+    .pad-label.bot { bottom: 6px; left: 50%; transform: translateX(-50%); }
+    .pad-label.left { left: 7px; top: 50%; transform: translateY(-50%); }
+    .pad-label.right { right: 7px; top: 50%; transform: translateY(-50%); }
+    .pad-knob {
+      position: absolute; width: 42px; height: 42px; margin-left: -21px; margin-top: -21px;
+      left: 50%; top: 50%; border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #7affbf, #22b573);
+      border: 2.5px solid #fff; box-shadow: 0 4px 14px rgba(34,181,115,0.55); pointer-events: none;
+    }
+
+    .modal-overlay {
+      position: fixed; inset: 0; background: rgba(8, 15, 20, 0.72);
+      backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+      display: none; align-items: center; justify-content: center; padding: 18px; z-index: 30;
+    }
+    .modal-overlay.show { display: flex; }
+    .modal-card {
+      background: #13222b; border: 1px solid rgba(255, 122, 51, 0.45);
+      border-radius: 20px; padding: 22px 24px; max-width: 380px; width: 100%; text-align: center;
+      box-shadow: 0 22px 60px rgba(0,0,0,0.55);
+    }
+    .modal-card h2 { margin: 0 0 4px; font-size: 1.45rem; color: var(--accent); }
+    .modal-dist { font-size: 2.6rem; font-weight: 900; color: var(--green); font-variant-numeric: tabular-nums; margin: 6px 0; }
+    .modal-stats { font-size: 0.88rem; color: var(--muted); line-height: 1.5; margin-bottom: 16px; }
+    .modal-stats strong { color: #fff; }
+    .btn-go {
+      width: 100%; background: linear-gradient(135deg, #ff8b3d, #ff5e2b); color: #fff;
+      border: none; border-radius: 13px; padding: 13px 18px; font-size: 1rem; font-weight: 800; cursor: pointer;
+    }
+    .desktop-hint {
+      position: fixed; bottom: 8px; left: 50%; transform: translateX(-50%);
+      font-size: 0.72rem; color: rgba(255,255,255,0.48); pointer-events: none; white-space: nowrap; z-index: 8;
+    }
+    @media (max-width: 720px) { .desktop-hint, .balance-bar { display: none; } }
+  </style>
+</head>
+<body>
+  <div id="viewport"></div>
+
+  <div class="hud-top">
+    <div class="hud-left">
+      <div class="hud-meter">
+        <div class="dist-big waiting" id="hudDist">0.0 m</div>
+        <div class="sub-row">
+          <span>Rekord: <strong id="hudBest">0.0 m</strong></span>
+          <span>Helning: <strong id="hudSlope">0%</strong></span>
+        </div>
+        <div class="pb-countdown" id="hudCountdown"></div>
+      </div>
+
+      <div class="speedo-card" title="Speedometer">
+        <svg class="speedo-svg" viewBox="0 0 80 50">
+          <path d="M 10 44 A 30 30 0 0 1 70 44" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="6" stroke-linecap="round"/>
+          <path id="speedoArc" d="M 10 44 A 30 30 0 0 1 70 44" fill="none" stroke="#4ce89a" stroke-width="6" stroke-linecap="round" stroke-dasharray="94.25" stroke-dashoffset="94.25"/>
+        </svg>
+        <div class="speedo-val" id="hudSpeed">0</div>
+        <div class="speedo-unit">km/t</div>
+      </div>
+    </div>
+
+    <div class="top-actions">
+      <button class="pill-btn active" data-bike="trail">🚵 Stisykkel</button>
+      <button class="pill-btn" data-bike="xco">⚡ XCO</button>
+      <button class="pill-btn" data-bike="dirt">🔥 Dirt</button>
+      <button class="pill-btn active" id="btnMusic" title="Slå av/på rockemusikk (M)">🎸</button>
+      <button class="pill-btn" id="btnRestart">↻</button>
+    </div>
+  </div>
+
+  <div class="balance-bar" title="Balansepunkt (grønn = sweet-spot)">
+    <div class="balance-sweet"></div>
+    <div class="balance-dot" id="balanceDot"></div>
+  </div>
+
+  <div class="status-banner" id="statusBanner">Dra bakover for å starte manualen!</div>
+
+  <div class="touch-controls">
+    <button class="brake-btn" id="brakeBtn">
+      <div class="brake-fill" id="brakeFill"></div>
+      <span style="font-size:1.25rem;">🛑</span>
+      <span>BAKBREMS</span>
+      <span style="font-size:0.6rem; opacity:0.75;">DRA OPP / HOLD</span>
+    </button>
+
+    <div class="pad-2d" id="pad2d">
+      <div class="pad-cross-x"></div>
+      <div class="pad-cross-y"></div>
+      <div class="pad-label top">HØY</div>
+      <div class="pad-label bot">LAV / PUMP</div>
+      <div class="pad-label left">BAK</div>
+      <div class="pad-label right">FREM</div>
+      <div class="pad-knob" id="padKnob"></div>
+    </div>
+  </div>
+
+  <div class="desktop-hint">
+    WebGL 3D · ←→ / A D (bak/frem) · ↑↓ / W S (høy/lav) · Space (progressiv bakbrems) · R (restart)
+  </div>
+
+  <div class="modal-overlay" id="gameOverModal">
+    <div class="modal-card">
+      <h2 id="modalTitle">Forhjulet tok nedi!</h2>
+      <div class="modal-dist" id="modalDist">0.0 m</div>
+      <div class="modal-stats" id="modalStats"></div>
+      <button class="btn-go" id="btnRetryModal">Kjør igjen (Enter / Trykk)</button>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from "https://unpkg.com/three@0.170.0/build/three.module.js";
+
+    // =========================================================================
+    // AUDIO SYNTH
+    // =========================================================================
+    class BikeAudio {
+      constructor() {
+        this.ctx = null; this.tickAcc = 0; this.musicOn = true; this.musicTimer = null; this.step = 0;
+        this.noiseBuf = null; this.distCurve = null; this.rockBus = null;
+      }
+      init() {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) {
+            this.ctx = new AC();
+            // White noise buffer for punchy rock snare & hi-hats
+            const len = Math.floor(this.ctx.sampleRate * 0.18);
+            this.noiseBuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+            const d = this.noiseBuf.getChannelData(0);
+            for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+            // Warm tube-overdrive waveshaper curve for crunchy power-chord guitar
+            this.distCurve = new Float32Array(256);
+            for (let i = 0; i < 256; i++) {
+              const x = (i * 2) / 256 - 1;
+              this.distCurve[i] = Math.tanh(x * 5.5);
+            }
+            this.rockBus = this.ctx.createGain();
+            this.rockBus.gain.value = 0.42;
+            this.rockBus.connect(this.ctx.destination);
+          }
+        }
+        if (this.ctx && this.ctx.state === "suspended") this.ctx.resume();
+        if (this.musicOn && !this.musicTimer && this.ctx) this.startRockLoop();
+      }
+      playKick() {
+        const now = this.ctx.currentTime;
+        const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+        o.type = "sine";
+        o.frequency.setValueAtTime(145, now);
+        o.frequency.exponentialRampToValueAtTime(42, now + 0.11);
+        g.gain.setValueAtTime(0.45, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+        o.connect(g); g.connect(this.rockBus); o.start(now); o.stop(now + 0.15);
+      }
+      playSnare() {
+        const now = this.ctx.currentTime;
+        // Crispy snare wire noise
+        const src = this.ctx.createBufferSource(); src.buffer = this.noiseBuf;
+        const bp = this.ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 1900; bp.Q.value = 0.9;
+        const ng = this.ctx.createGain();
+        ng.gain.setValueAtTime(0.26, now); ng.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+        src.connect(bp); bp.connect(ng); ng.connect(this.rockBus); src.start(now); src.stop(now + 0.14);
+        // Snare drum body punch
+        const o = this.ctx.createOscillator(), og = this.ctx.createGain();
+        o.type = "triangle"; o.frequency.setValueAtTime(210, now); o.frequency.exponentialRampToValueAtTime(115, now + 0.07);
+        og.gain.setValueAtTime(0.18, now); og.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+        o.connect(og); og.connect(this.rockBus); o.start(now); o.stop(now + 0.09);
+      }
+      playHat(open = false) {
+        const now = this.ctx.currentTime;
+        const src = this.ctx.createBufferSource(); src.buffer = this.noiseBuf;
+        const hp = this.ctx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 7400;
+        const g = this.ctx.createGain();
+        const dur = open ? 0.11 : 0.04;
+        g.gain.setValueAtTime(open ? 0.1 : 0.065, now); g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        src.connect(hp); hp.connect(g); g.connect(this.rockBus); src.start(now); src.stop(now + dur + 0.01);
+      }
+      playPowerChord(rootHz, dur = 0.16, accent = false) {
+        const now = this.ctx.currentTime;
+        const shaper = this.ctx.createWaveShaper(); shaper.curve = this.distCurve;
+        const cab = this.ctx.createBiquadFilter(); cab.type = "lowpass"; cab.frequency.value = accent ? 1750 : 1150;
+        const g = this.ctx.createGain();
+        const vol = accent ? 0.14 : 0.085;
+        g.gain.setValueAtTime(0.001, now);
+        g.gain.linearRampToValueAtTime(vol, now + 0.008);
+        g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        shaper.connect(cab); cab.connect(g); g.connect(this.rockBus);
+        // Root + Fifth power chord
+        for (const mult of [1.0, 1.498]) {
+          const o = this.ctx.createOscillator();
+          o.type = "sawtooth";
+          o.frequency.setValueAtTime(rootHz * mult, now);
+          o.connect(shaper); o.start(now); o.stop(now + dur + 0.02);
+        }
+        // Tight bass guitar lock-in
+        const bass = this.ctx.createOscillator(), bg = this.ctx.createGain();
+        bass.type = "triangle"; bass.frequency.setValueAtTime(rootHz * 0.5, now);
+        bg.gain.setValueAtTime(0.18, now); bg.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        bass.connect(bg); bg.connect(this.rockBus); bass.start(now); bass.stop(now + dur + 0.02);
+      }
+      playLeadNote(freq, dur = 0.24) {
+        const now = this.ctx.currentTime;
+        const shaper = this.ctx.createWaveShaper(); shaper.curve = this.distCurve;
+        const bp = this.ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 1850; bp.Q.value = 0.7;
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(0.001, now);
+        g.gain.linearRampToValueAtTime(0.105, now + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        const o = this.ctx.createOscillator();
+        o.type = "sawtooth";
+        o.frequency.setValueAtTime(freq, now);
+        // Subtle rock vibrato on longer lead notes
+        o.frequency.linearRampToValueAtTime(freq * 1.006, now + dur * 0.6);
+        o.connect(shaper); shaper.connect(bp); bp.connect(g); g.connect(this.rockBus);
+        o.start(now); o.stop(now + dur + 0.02);
+      }
+      playCrash() {
+        const now = this.ctx.currentTime;
+        const src = this.ctx.createBufferSource(); src.buffer = this.noiseBuf;
+        const hp = this.ctx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 4200;
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(0.16, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+        src.connect(hp); hp.connect(g); g.connect(this.rockBus); src.start(now); src.stop(now + 0.36);
+      }
+      playCleanPluck(freq, dur = 0.42, vol = 0.11) {
+        const now = this.ctx.currentTime;
+        const o1 = this.ctx.createOscillator(), o2 = this.ctx.createOscillator();
+        const lp = this.ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 1800;
+        const g = this.ctx.createGain();
+        o1.type = "triangle"; o1.frequency.setValueAtTime(freq, now);
+        o2.type = "sine"; o2.frequency.setValueAtTime(freq * 2.0, now);
+        g.gain.setValueAtTime(0.001, now);
+        g.gain.linearRampToValueAtTime(vol, now + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+        o1.connect(lp); o2.connect(lp); lp.connect(g); g.connect(this.rockBus);
+        o1.start(now); o2.start(now); o1.stop(now + dur + 0.02); o2.stop(now + dur + 0.02);
+      }
+      startRockLoop() {
+        if (this.musicTimer) return;
+        // Adaptive 4-stage soundtrack ramping every 50m of manual:
+        // Stage 0 (0-50m):   Warm clean guitar arpeggio + soft bass
+        // Stage 1 (50-100m): Driving drums + bass groove + clean melody
+        // Stage 2 (100-150m): Overdriven power-chord rock + chorus lead
+        // Stage 3 (150m+):   Full-send shred solo + faster tempo!
+        const E2 = 82.41, Fs2 = 92.50, G2 = 98.00, A2 = 110.00, B2 = 123.47, C3 = 130.81, D3 = 146.83;
+        const E3 = 164.81, G3 = 196.00, A3 = 220.00, B3 = 246.94, C4 = 261.63, D4 = 293.66;
+        const E4 = 329.63, Fs4 = 369.99, G4 = 392.00, A4 = 440.00, B4 = 493.88, D5 = 587.33, E5 = 659.25;
+
+        const cleanArp = [
+          E3, B3, E4, G4, B3, E4, G4, B4,  C4, G3, C4, E4, G4, E4, C4, G3,
+          G3, D4, G4, B4, D4, G4, B4, D5,  D4, A3, D4, Fs4, A4, Fs4, D4, A3,
+        ];
+        const verseChords = [
+          E2, E2, E2, G2, E2, E2, A2, G2,  E2, E2, E2, G2, A2, A2, G2, E2,
+          G2, G2, G2, A2, G2, G2, B2, A2,  A2, A2, B2, B2, D3, B2, A2, G2,
+        ];
+        const chorusChords = [
+          C3, C3, C3, C3, D3, D3, D3, D3,  E2, E2, E2, E2, G2, G2, D3, D3,
+          C3, C3, C3, C3, D3, D3, D3, D3,  B2, B2, B2, B2, B2, A2, G2, Fs2,
+        ];
+        const breakChords = [
+          A2, 0, A2, 0, G2, 0, G2, 0,      Fs2, 0, Fs2, 0, E2, E2, G2, E2,
+          A2, 0, A2, 0, B2, 0, B2, 0,      D3, 0, B2, 0, A2, G2, Fs2, G2,
+        ];
+        const chords128 = [...verseChords, ...chorusChords, ...breakChords, ...chorusChords];
+
+        const chorusLead = [
+          E4, 0, G4, 0, A4, 0, G4, E4,     B4, 0, A4, G4, E4, 0, 0, 0,
+          G4, 0, A4, 0, B4, 0, D5, B4,     A4, 0, G4, Fs4, E4, 0, 0, 0,
+        ];
+        const soloLead = [
+          E5, 0, D5, B4, E5, 0, D5, B4,    A4, B4, D5, B4, A4, G4, E4, 0,
+          G4, A4, B4, D5, E5, 0, E5, D5,   B4, A4, G4, A4, B4, 0, E5, 0,
+        ];
+
+        this.lastStage = 0;
+        const tick = () => {
+          if (!this.musicOn) {
+            this.musicTimer = setTimeout(tick, 220);
+            return;
+          }
+          const dist = (typeof state !== "undefined" && state.phase === "manual") ? (state.manualDist || 0) : 0;
+          const stage = Math.min(3, Math.floor(dist / 50)); // 0: 0-50m, 1: 50-100m, 2: 100-150m, 3: 150m+
+          const stepMs = [215, 190, 168, 150][stage];
+
+          if (this.ctx && this.ctx.state === "running") {
+            const s = this.step % 128;
+            const section = Math.floor(s / 32);
+            const local = s % 32;
+            const barStep = s % 8;
+
+            // Crash cymbal whenever you cross a 50m intensity milestone!
+            if (stage > this.lastStage) this.playCrash();
+            this.lastStage = stage;
+
+            if (stage === 0) {
+              // 0-50m: Calm, pretty clean guitar arpeggio + gentle root bass
+              this.playCleanPluck(cleanArp[local], 0.52, 0.12);
+              if (barStep === 0) {
+                const roots = [E2, C3 * 0.5, G2, D3 * 0.5];
+                this.playCleanPluck(roots[Math.floor(local / 8)], 0.9, 0.11);
+              }
+            } else if (stage === 1) {
+              // 50-100m: Rhythm builds! Clean melody + steady rock beat & bass
+              this.playCleanPluck(cleanArp[local], 0.36, 0.11);
+              if (barStep === 0 || barStep === 4) this.playKick();
+              if (barStep === 2 || barStep === 6) this.playSnare();
+              this.playHat(barStep === 7);
+              if (barStep === 0 || barStep === 3 || barStep === 6) {
+                const roots = [E2, C3 * 0.5, G2, D3 * 0.5];
+                this.playCleanPluck(roots[Math.floor(local / 8)], 0.35, 0.14);
+              }
+            } else {
+              // 100m+ (Stage 2) & 150m+ (Stage 3): Full Downhill Rock & Shred Solo!
+              if (local === 0) this.playCrash();
+              if (local >= 28) {
+                if (local % 2 === 0) this.playSnare(); else this.playKick();
+              } else if (section === 2 && stage === 2) {
+                if (barStep === 0 || barStep === 5) this.playKick();
+                if (barStep === 4) this.playSnare();
+                if (barStep % 2 === 0) this.playHat(barStep === 6);
+              } else {
+                if (barStep === 0 || barStep === 4 || barStep === 5 || (stage === 3 && barStep === 7)) this.playKick();
+                if (barStep === 2 || barStep === 6) this.playSnare();
+                this.playHat(barStep === 7);
+              }
+              const root = chords128[s];
+              if (root > 0) {
+                const isOpen = (section === 1 || section === 3 || stage === 3) ? (barStep % 4 === 0) : (barStep === 0 || barStep === 3 || barStep === 6);
+                this.playPowerChord(root, isOpen ? 0.28 : 0.13, isOpen);
+              }
+              if (stage === 3 && soloLead[local] > 0) {
+                this.playLeadNote(soloLead[local], 0.22);
+              } else if (section === 1 && chorusLead[local] > 0) {
+                this.playLeadNote(chorusLead[local], 0.26);
+              } else if (section === 3 && soloLead[local] > 0) {
+                this.playLeadNote(soloLead[local], 0.24);
+              }
+            }
+            this.step++;
+          }
+          this.musicTimer = setTimeout(tick, stepMs);
+        };
+        tick();
+      }
+      tone(f0, f1, dur, type = "sine", gain = 0.08) {
+        if (!this.ctx || this.ctx.state !== "running") return;
+        const now = this.ctx.currentTime;
+        const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+        o.type = type; o.frequency.setValueAtTime(f0, now);
+        o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), now + dur);
+        g.gain.setValueAtTime(gain, now); g.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+        o.connect(g); g.connect(this.ctx.destination); o.start(now); o.stop(now + dur);
+      }
+      freehub(v, dt) {
+        if (!this.ctx || this.ctx.state !== "running" || v < 2.5) return;
+        this.tickAcc += v * dt * 2.2;
+        if (this.tickAcc >= 1) {
+          this.tickAcc -= 1;
+          this.tone(4200, 2600, 0.0045, "sine", 0.0045);
+        }
+      }
+      start() { this.tone(320, 640, 0.14, "triangle", 0.09); }
+      brake() { this.tone(190, 95, 0.06, "sawtooth", 0.035); }
+      land()  { this.tone(180, 360, 0.12, "sine", 0.09); }
+      fail()  { this.tone(240, 75, 0.25, "sawtooth", 0.09); }
+    }
+    const audio = new BikeAudio();
+
+    // =========================================================================
+    // DIALED-IN BIKE PROFILES & ENDLESS TERRAIN (Same proven physics!)
+    // =========================================================================
+    const BIKES = {
+      trail: { name: "Stisykkel 29\"", color: 0x2644d8, accent: 0x7cb8e4, wheelbase: 1.20, wheelRadius: 0.36, inertia: 26.5, riderRangeX: 0.72, riderBaseX: 0.64, riderBaseY: 0.80, riderRangeY: 0.32, brakeTorque: 480, brakeDecel: 18.0, pumpGain: 1.15, drag: 0.008, suspTravel: 0.15 },
+      xco:   { name: "XCO Hardtail",   color: 0x33e696, accent: 0xffffff, wheelbase: 1.14, wheelRadius: 0.36, inertia: 21.5, riderRangeX: 0.70, riderBaseX: 0.68, riderBaseY: 0.85, riderRangeY: 0.28, brakeTorque: 500, brakeDecel: 19.5, pumpGain: 1.32, drag: 0.0055, suspTravel: 0.08 },
+      dirt:  { name: "Dirt Jumper 26\"", color: 0xa855f7, accent: 0x38bdf8, wheelbase: 1.04, wheelRadius: 0.32, inertia: 18.5, riderRangeX: 0.74, riderBaseX: 0.58, riderBaseY: 0.76, riderRangeY: 0.34, brakeTorque: 490, brakeDecel: 17.5, pumpGain: 1.40, drag: 0.0095, suspTravel: 0.10 },
+    };
+
+    class Terrain {
+      constructor(seed = 1) {
+        this.seed = seed; this.segments = []; this.endX = 0; this.endY = 0; this.endSlope = -0.075;
+        this.addLinear(22, -0.075);
+        this.extendTo(140);
+      }
+      rand() { this.seed = (this.seed * 1664525 + 1013904223) % 4294967296; return this.seed / 4294967296; }
+      addLinear(len, slope) {
+        const x0 = this.endX, y0 = this.endY, x1 = x0 + len, y1 = y0 + len * slope;
+        this.segments.push({ type: "linear", x0, x1, y0, y1, slope });
+        this.endX = x1; this.endY = y1; this.endSlope = slope;
+      }
+      addCubic(len, dy, endSlope) {
+        const x0 = this.endX, y0 = this.endY, x1 = x0 + len, y1 = y0 + dy;
+        this.segments.push({ type: "cubic", x0, x1, y0, y1, m0: this.endSlope, m1: endSlope, len });
+        this.endX = x1; this.endY = y1; this.endSlope = endSlope;
+      }
+      extendTo(targetX) {
+        while (this.endX < targetX) {
+          const diff = Math.min(1, this.endX / 260), roll = this.rand();
+          if (roll < 0.34) {
+            const count = 2 + Math.floor(this.rand() * 2), baseSlope = -0.085 - diff * 0.05;
+            for (let i = 0; i < count; i++) {
+              const hl = 4.6 + this.rand() * 2.2, ch = 0.55 + diff * 0.45 + this.rand() * 0.25;
+              this.addCubic(hl, ch + hl * baseSlope, 0.02);
+              this.addCubic(hl * 1.15, -ch + hl * 1.15 * baseSlope * 1.2, baseSlope);
+            }
+          } else if (roll < 0.62) {
+            const steep = -0.14 - diff * 0.09 - this.rand() * 0.04;
+            this.addCubic(6, 6 * (this.endSlope + steep) * 0.5, steep);
+            this.addLinear(12 + this.rand() * 10, steep);
+            const outS = -0.07 - this.rand() * 0.03;
+            this.addCubic(7, 7 * (steep + outS) * 0.5, outS);
+          } else if (roll < 0.85) {
+            this.addCubic(4.8 + this.rand() * 1.4, 0.35 + diff * 0.25, 0.14 + diff * 0.09);
+            this.addCubic(9.5 + diff * 3.5, -2.1 - diff * 0.9, -0.17 - diff * 0.06);
+            this.addCubic(6, -0.6, -0.08);
+          } else {
+            const fs = -0.025 - this.rand() * 0.025;
+            this.addCubic(5, 5 * (this.endSlope + fs) * 0.5, fs);
+            this.addLinear(10 + this.rand() * 6, fs);
+            this.addCubic(5, -0.45, -0.09);
+          }
+        }
+      }
+      sample(x) {
+        if (x < 0) return { y: -x * 0.075, slope: -0.075, curv: 0 };
+        this.extendTo(x + 110);
+        let lo = 0, hi = this.segments.length - 1;
+        while (lo <= hi) {
+          const mid = (lo + hi) >> 1, s = this.segments[mid];
+          if (x < s.x0) hi = mid - 1;
+          else if (x > s.x1) lo = mid + 1;
+          else {
+            if (s.type === "linear") return { y: s.y0 + (x - s.x0) * s.slope, slope: s.slope, curv: 0 };
+            const t = (x - s.x0) / s.len, t2 = t * t, t3 = t2 * t;
+            const y = (2*t3 - 3*t2 + 1)*s.y0 + (t3 - 2*t2 + t)*s.len*s.m0 + (-2*t3 + 3*t2)*s.y1 + (t3 - t2)*s.len*s.m1;
+            const slope = ((6*t2 - 6*t)*s.y0 + (3*t2 - 4*t + 1)*s.len*s.m0 + (-6*t2 + 6*t)*s.y1 + (3*t2 - 2*t)*s.len*s.m1) / s.len;
+            const curv = ((12*t - 6)*s.y0 + (6*t - 4)*s.len*s.m0 + (-12*t + 6)*s.y1 + (6*t - 2)*s.len*s.m1) / (s.len * s.len);
+            return { y, slope, curv };
+          }
+        }
+        return { y: this.endY, slope: this.endSlope, curv: 0 };
+      }
+    }
+
+    const BEST_KEY = "mtb_manual_3d_best_v1";
+    const loadBests = () => { try { return JSON.parse(localStorage.getItem(BEST_KEY) || "{}"); } catch { return {}; } };
+    const saveBest = (k, d) => { const b = loadBests(); if (!b[k] || d > b[k]) { b[k] = d; try { localStorage.setItem(BEST_KEY, JSON.stringify(b)); } catch {} return true; } return false; };
+
+    // =========================================================================
+    // THREE.JS WEBGL 3D SCENE SETUP (Golden-Hour Alpine Singletrack!)
+    // =========================================================================
+    const container = document.getElementById("viewport");
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+    renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.12;
+    container.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x2c4f6b);
+    scene.fog = new THREE.FogExp2(0x7c8f96, 0.0155);
+
+    const camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.1, 220);
+
+    // Rich 3D Golden-Hour Lighting
+    const hemiLight = new THREE.HemisphereLight(0xffe9c2, 0x264234, 0.95);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight(0xffdfb0, 2.2);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.set(1024, 1024);
+    sunLight.shadow.camera.near = 2;
+    sunLight.shadow.camera.far = 65;
+    sunLight.shadow.camera.left = -22;
+    sunLight.shadow.camera.right = 22;
+    sunLight.shadow.camera.top = 18;
+    sunLight.shadow.camera.bottom = -18;
+    sunLight.shadow.bias = -0.001;
+    scene.add(sunLight);
+    scene.add(sunLight.target);
+
+    // Glowing sun sphere in distance
+    const sunMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(5.5, 20, 20),
+      new THREE.MeshBasicMaterial({ color: 0xfff3c4, fog: false })
+    );
+    scene.add(sunMesh);
+
+    // =========================================================================
+    // 3D PROCEDURAL TERRAIN RIBBON + TREES / ROCKS / MOUNTAINS
+    // =========================================================================
+    const worldGroup = new THREE.Group();
+    scene.add(worldGroup);
+
+    const matDirt = new THREE.MeshStandardMaterial({ color: 0x8f6642, roughness: 0.92, flatShading: true });
+    const matGrass = new THREE.MeshStandardMaterial({ color: 0x3b7a47, roughness: 0.88, flatShading: true });
+    const matPine = new THREE.MeshStandardMaterial({ color: 0x1e4d3b, roughness: 0.85, flatShading: true });
+    const matPineLight = new THREE.MeshStandardMaterial({ color: 0x2a664b, roughness: 0.85, flatShading: true });
+    const matTrunk = new THREE.MeshStandardMaterial({ color: 0x4a3121, roughness: 0.95 });
+    const matRock = new THREE.MeshStandardMaterial({ color: 0x5d6b73, roughness: 0.9, flatShading: true });
+    const matMountain = new THREE.MeshStandardMaterial({ color: 0x35536b, roughness: 0.95, flatShading: true });
+    const matSnow = new THREE.MeshStandardMaterial({ color: 0xedf6fa, roughness: 0.75, flatShading: true });
+
+    let builtTerrainX = -8;
+    const matPBFlag = new THREE.MeshStandardMaterial({ color: 0xffd166, emissive: 0x664400, roughness: 0.35 });
+    const matPost = new THREE.MeshStandardMaterial({ color: 0x6e4a2e, roughness: 0.9 });
+    let nextMarkerDist = 25;
+    let pbMarkerPlaced = false;
+    let pbBeatenAnnounced = false;
+
+    function makeSignTexture(text, bgColor, textColor) {
+      const c = document.createElement("canvas");
+      c.width = 192; c.height = 80;
+      const g = c.getContext("2d");
+      g.fillStyle = bgColor;
+      g.beginPath(); g.roundRect(4, 4, 184, 72, 14); g.fill();
+      g.strokeStyle = "rgba(255,255,255,0.45)"; g.lineWidth = 4; g.stroke();
+      g.fillStyle = textColor;
+      g.font = "900 34px -apple-system, sans-serif";
+      g.textAlign = "center"; g.textBaseline = "middle";
+      g.fillText(text, 96, 42);
+      const tex = new THREE.CanvasTexture(c);
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    function placeTrailMarker(wx, label, isPB = false) {
+      const y = terrain.sample(wx).y;
+      const g = new THREE.Group();
+      const postH = isPB ? 2.6 : 1.7;
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, postH, 6), isPB ? matPBFlag : matPost);
+      post.position.y = postH * 0.5; post.castShadow = true; g.add(post);
+
+      const tex = makeSignTexture(label, isPB ? "#ffd166" : "#152530", isPB ? "#1a1102" : "#f0f7f6");
+      const signMat = new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide });
+      const sign = new THREE.Mesh(new THREE.PlaneGeometry(isPB ? 1.45 : 0.95, isPB ? 0.56 : 0.40), signMat);
+      sign.position.set(0, postH + 0.18, 0.04);
+      g.add(sign);
+
+      if (isPB) {
+        const post2 = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, postH, 6), matPBFlag);
+        post2.position.set(0, postH * 0.5, 2.5); g.add(post2);
+        const banner = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.22, 2.55), matPBFlag);
+        banner.position.set(0, postH - 0.12, 1.25); g.add(banner);
+        g.position.set(wx, y, -1.25);
+      } else {
+        g.position.set(wx, y, -1.45);
+      }
+      g.userData.endX = wx + 4;
+      worldGroup.add(g);
+      spawnedChunks.push(g);
+    }
+
+    function updateTrailMarkers() {
+      if (state.phase === "rollin") return;
+      while (state.manualStartX + nextMarkerDist < state.x + 65) {
+        placeTrailMarker(state.manualStartX + nextMarkerDist, `${nextMarkerDist} m`, false);
+        nextMarkerDist += 25;
+      }
+      const best = loadBests()[currentBikeKey] || 0;
+      if (!pbMarkerPlaced && best > 5 && state.manualStartX + best < state.x + 70) {
+        pbMarkerPlaced = true;
+        placeTrailMarker(state.manualStartX + best, `PB ${best.toFixed(1)}m`, true);
+      }
+    }
+    let builtPropX = -6;
+    let builtMtnX = -40;
+    const spawnedChunks = [];
+
+    // Shared unit geometries for world props (prevents GPU memory churn on infinite trail)
+    const GEO_TRUNK = new THREE.CylinderGeometry(0.11, 0.17, 1.3, 6);
+    const GEO_PINE_0 = new THREE.ConeGeometry(1.05, 1.6, 7);
+    const GEO_PINE_1 = new THREE.ConeGeometry(0.81, 1.4, 7);
+    const GEO_PINE_2 = new THREE.ConeGeometry(0.57, 1.2, 7);
+    const GEO_ROCK = new THREE.DodecahedronGeometry(1, 0);
+    const GEO_MTN_PEAK = new THREE.ConeGeometry(1, 1, 5);
+    const GEO_MTN_CAP = new THREE.ConeGeometry(0.365, 0.34, 5);
+    const SHARED_GEOS = new Set([
+      GEO_TRUNK, GEO_PINE_0, GEO_PINE_1, GEO_PINE_2, GEO_ROCK, GEO_MTN_PEAK, GEO_MTN_CAP
+    ]);
+
+    function disposeObjectGeometries(obj) {
+      obj.traverse((child) => {
+        if (child.isMesh && child.geometry && !SHARED_GEOS.has(child.geometry)) {
+          child.geometry.dispose();
+        }
+      });
+    }
+
+    function hash01(n) { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); }
+
+    function createTree3D(scale = 1) {
+      const g = new THREE.Group();
+      const trunk = new THREE.Mesh(GEO_TRUNK, matTrunk);
+      trunk.position.y = 0.65; trunk.castShadow = true; g.add(trunk);
+      const pineGeos = [GEO_PINE_0, GEO_PINE_1, GEO_PINE_2];
+      for (let i = 0; i < 3; i++) {
+        const cone = new THREE.Mesh(pineGeos[i], i === 2 ? matPineLight : matPine);
+        cone.position.y = 1.55 + i * 0.92;
+        cone.castShadow = true; cone.receiveShadow = true;
+        g.add(cone);
+      }
+      g.scale.setScalar(scale);
+      return g;
+    }
+
+    function buildTerrainChunk(xStart, xEnd) {
+      const step = 0.5;
+      const cols = Math.ceil((xEnd - xStart) / step);
+      // Build 3 parallel strips: back grass (-12..-1.15), singletrack dirt (-1.15..1.15), front grass (1.15..9.5)
+      const makeStrip = (z0, z1, drop0, drop1, mat) => {
+        const positions = [];
+        const indices = [];
+        for (let i = 0; i <= cols; i++) {
+          const x = xStart + i * step;
+          const y = terrain.sample(x).y;
+          positions.push(x, y - drop0, z0, x, y - drop1, z1);
+          if (i < cols) {
+            const b = i * 2;
+            indices.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
+          }
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+        geo.setIndex(indices);
+        geo.computeVertexNormals();
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.receiveShadow = true;
+        return mesh;
+      };
+      const chunk = new THREE.Group();
+      chunk.userData.endX = xEnd;
+      chunk.add(makeStrip(-12, -1.15, -1.8, 0.0, matGrass));  // uphill forest slope behind trail
+      chunk.add(makeStrip(-1.15, 1.15, 0.0, 0.0, matDirt));   // packed brown singletrack!
+      chunk.add(makeStrip(1.15, 9.5, 0.0, 3.2, matGrass));    // downhill meadow below trail
+      worldGroup.add(chunk);
+      spawnedChunks.push(chunk);
+    }
+
+    function populateWorldAhead(xNow) {
+      while (builtTerrainX < xNow + 75) {
+        buildTerrainChunk(builtTerrainX, builtTerrainX + 18);
+        builtTerrainX += 18;
+      }
+      // Trees & boulders along both sides of the singletrack
+      while (builtPropX < xNow + 72) {
+        const x = builtPropX;
+        const y = terrain.sample(x).y;
+        const h1 = hash01(x * 3.17);
+        if (h1 > 0.28) {
+          const tree = createTree3D(0.9 + hash01(x * 7.3) * 0.9);
+          const zBack = -2.4 - hash01(x * 5.9) * 7.5;
+          tree.position.set(x, y + (-zBack - 1.15) * 0.16 - 0.15, zBack);
+          tree.userData.endX = x + 2;
+          worldGroup.add(tree);
+          spawnedChunks.push(tree);
+        }
+        if (hash01(x * 9.7) > 0.65) {
+          const r = 0.28 + hash01(x * 4.1) * 0.45;
+          const rock = new THREE.Mesh(GEO_ROCK, matRock);
+          rock.scale.set(r * 1.2, r * 0.75, r);
+          rock.position.set(x + 1.1, y + 0.12, -1.6 - hash01(x * 2.3) * 2.5);
+          rock.castShadow = true; rock.receiveShadow = true;
+          rock.userData.endX = x + 2;
+          worldGroup.add(rock);
+          spawnedChunks.push(rock);
+        }
+        // Occasional foreground tree on lower side (z > 3.2, below camera sightline)
+        if (hash01(x * 11.9) > 0.80) {
+          const fgTree = createTree3D(0.75 + hash01(x * 2.1) * 0.45);
+          fgTree.position.set(x, y - 2.3, 4.4 + hash01(x * 6.2) * 2.8);
+          fgTree.userData.endX = x + 2;
+          worldGroup.add(fgTree);
+          spawnedChunks.push(fgTree);
+        }
+        builtPropX += 3.2;
+      }
+      // Distant snow-capped 3D alpine peaks
+      while (builtMtnX < xNow + 140) {
+        const x = builtMtnX;
+        const y = terrain.sample(Math.max(0, x)).y;
+        const h = 24 + hash01(x * 1.7) * 26;
+        const r = 14 + hash01(x * 2.9) * 12;
+        const mGroup = new THREE.Group();
+        const peak = new THREE.Mesh(GEO_MTN_PEAK, matMountain);
+        peak.scale.set(r, h, r);
+        peak.position.y = h * 0.5;
+        mGroup.add(peak);
+        const cap = new THREE.Mesh(GEO_MTN_CAP, matSnow);
+        cap.scale.set(r, h, r);
+        cap.position.y = h * 0.838;
+        mGroup.add(cap);
+        mGroup.position.set(x, y - 14, -46 - hash01(x * 5.1) * 28);
+        mGroup.userData.endX = x + 40;
+        worldGroup.add(mGroup);
+        spawnedChunks.push(mGroup);
+        builtMtnX += 26;
+      }
+      // Prune old chunks behind camera & dispose procedural terrain geometries
+      while (spawnedChunks.length > 0 && spawnedChunks[0].userData.endX < xNow - 24) {
+        const old = spawnedChunks.shift();
+        worldGroup.remove(old);
+        disposeObjectGeometries(old);
+      }
+    }
+
+    // =========================================================================
+    // 3D MOUNTAIN BIKE & ARTICULATED 3D RIDER
+    // =========================================================================
+    const bikeGroup = new THREE.Group();
+    scene.add(bikeGroup);
+
+    const matTire = new THREE.MeshStandardMaterial({ color: 0x181b1f, roughness: 0.92 });
+    const matRim = new THREE.MeshStandardMaterial({ color: 0x9aa6b2, metalness: 0.7, roughness: 0.35 });
+    const matRotor = new THREE.MeshStandardMaterial({ color: 0xdbe4ea, metalness: 0.85, roughness: 0.25 });
+    const matRotorHot = new THREE.MeshStandardMaterial({ color: 0xff5a42, emissive: 0xaa2010, metalness: 0.6, roughness: 0.35 });
+    const matFrame = new THREE.MeshStandardMaterial({ color: 0x2644d8, metalness: 0.38, roughness: 0.32 });
+    const matFork = new THREE.MeshStandardMaterial({ color: 0x1b2026, roughness: 0.45 });
+    const matGold = new THREE.MeshStandardMaterial({ color: 0x2b313a, metalness: 0.65, roughness: 0.25 }); // sleek black RockShox stanchions
+    const matSkin = new THREE.MeshStandardMaterial({ color: 0xe8b58c, roughness: 0.72 });
+    const matJersey = new THREE.MeshStandardMaterial({ color: 0x252a30, roughness: 0.82 }); // athletic charcoal MTB t-shirt
+    const matShorts = new THREE.MeshStandardMaterial({ color: 0x20252b, roughness: 0.88 }); // dark baggy MTB trail shorts
+    const matSock = new THREE.MeshStandardMaterial({ color: 0x6f8599, roughness: 0.85 });   // slate-blue crew socks
+    const matHelmet = new THREE.MeshStandardMaterial({ color: 0x7cb8e4, roughness: 0.42, metalness: 0.08 }); // ice-blue trail helmet
+    const matHelmetStripe = new THREE.MeshStandardMaterial({ color: 0x5ea0d1, roughness: 0.4 });
+    const matSunglasses = new THREE.MeshStandardMaterial({ color: 0x2e1f47, metalness: 0.85, roughness: 0.15 });
+    const matShoe = new THREE.MeshStandardMaterial({ color: 0x1e2228, roughness: 0.78 });
+    const matSole = new THREE.MeshStandardMaterial({ color: 0x2f353d, roughness: 0.9 });
+    const matDark = new THREE.MeshStandardMaterial({ color: 0x181d22, roughness: 0.7 });
+    const matWhite = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 });
+    const matChain = new THREE.MeshStandardMaterial({ color: 0x7a8590, metalness: 0.75, roughness: 0.35 });
+    const matGrip = new THREE.MeshStandardMaterial({ color: 0x14181c, roughness: 0.95 });
+    const matBottle = new THREE.MeshStandardMaterial({ color: 0xf06d24, roughness: 0.35 }); // iconic orange water bottle!
+    const matMaxxis = new THREE.MeshStandardMaterial({ color: 0xf5c42f, roughness: 0.6 });
+
+    // Shared reusable rider/bike geometries (never disposed on bike swap)
+    const GEO_KNEE = new THREE.SphereGeometry(0.062, 10, 8);
+    const GEO_SHOULDER = new THREE.SphereGeometry(0.055, 10, 8);
+    const GEO_ELBOW = new THREE.SphereGeometry(0.044, 10, 8);
+    const GEO_GLOVE = new THREE.SphereGeometry(0.045, 10, 8);
+    const GEO_ANKLE = new THREE.SphereGeometry(0.041, 8, 8);
+    const GEO_EYE = new THREE.SphereGeometry(0.022, 10, 8);
+    const GEO_PUPIL = new THREE.SphereGeometry(0.013, 8, 8);
+    const GEO_NOSE = new THREE.SphereGeometry(0.022, 10, 8);
+    const GEO_SHOE_UPPER = new THREE.BoxGeometry(0.24, 0.072, 0.105);
+    const GEO_SHOE_SOLE = new THREE.BoxGeometry(0.25, 0.026, 0.11);
+    const GEO_CALIPER = new THREE.BoxGeometry(0.065, 0.048, 0.046);
+    const GEO_PEDAL = new THREE.BoxGeometry(0.115, 0.022, 0.095);
+    for (const g of [
+      GEO_KNEE, GEO_SHOULDER, GEO_ELBOW, GEO_GLOVE, GEO_ANKLE,
+      GEO_EYE, GEO_PUPIL, GEO_NOSE, GEO_SHOE_UPPER, GEO_SHOE_SOLE, GEO_CALIPER, GEO_PEDAL
+    ]) SHARED_GEOS.add(g);
+
+    function makeWheel3D(r) {
+      const g = new THREE.Group();
+      const tire = new THREE.Mesh(new THREE.TorusGeometry(r * 0.86, r * 0.13, 10, 24), matTire);
+      tire.castShadow = true; g.add(tire);
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(r * 0.73, r * 0.035, 8, 22), matRim);
+      g.add(rim);
+      const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.12, 10), matDark);
+      hub.rotation.x = Math.PI / 2; g.add(hub);
+      const rotor = new THREE.Mesh(new THREE.RingGeometry(r * 0.22, r * 0.36, 16), matRotor);
+      rotor.position.z = 0.05; g.add(rotor);
+      g.userData.rotor = rotor;
+      // 4 cross spokes + subtle yellow Maxxis tire sidewall accent
+      const spokeGeo = new THREE.CylinderGeometry(0.008, 0.008, r * 1.44, 4);
+      for (let i = 0; i < 4; i++) {
+        const sp = new THREE.Mesh(spokeGeo, matRim);
+        sp.rotation.z = (i * Math.PI) / 4;
+        g.add(sp);
+      }
+      const logo = new THREE.Mesh(new THREE.RingGeometry(r * 0.77, r * 0.82, 8, 1, 0, 0.5), matMaxxis);
+      logo.position.z = r * 0.135;
+      g.add(logo);
+      return g;
+    }
+
+    const _vUp = new THREE.Vector3(0, 1, 0);
+    function makeTube(p1, p2, rad, mat, radTop = rad) {
+      const v1 = new THREE.Vector3(p1[0], p1[1], p1[2] || 0);
+      const v2 = new THREE.Vector3(p2[0], p2[1], p2[2] || 0);
+      const dir = new THREE.Vector3().subVectors(v2, v1);
+      const len = Math.max(0.001, dir.length());
+      const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radTop, rad, len, 8), mat);
+      mesh.position.copy(v1).addScaledVector(dir, 0.5);
+      mesh.quaternion.setFromUnitVectors(_vUp, dir.normalize());
+      mesh.castShadow = true;
+      return mesh;
+    }
+
+    let rearWheelMesh, frontWheelMesh, frameGroup, riderParts = {};
+
+    function rebuildBikeMesh() {
+      while (bikeGroup.children.length) {
+        const child = bikeGroup.children[0];
+        bikeGroup.remove(child);
+        disposeObjectGeometries(child);
+      }
+      matFrame.color.setHex(bike.color);
+      matHelmet.color.setHex(currentBikeKey === "trail" ? 0x7cb8e4 : (currentBikeKey === "xco" ? 0xeaf4f8 : 0x262c34));
+      matHelmetStripe.color.setHex(currentBikeKey === "trail" ? 0x62a4d6 : bike.color);
+
+      const wb = bike.wheelbase, r = bike.wheelRadius;
+      rearWheelMesh = makeWheel3D(r);
+      frontWheelMesh = makeWheel3D(r);
+      frontWheelMesh.position.set(wb, 0, 0);
+      bikeGroup.add(rearWheelMesh, frontWheelMesh);
+
+      frameGroup = new THREE.Group();
+      const bb = [wb * 0.37, -0.02, 0];
+      const seat = [wb * 0.28, wb * 0.40, 0];
+      const headTop = [wb * 0.76, wb * 0.50, 0];
+      const bars = [wb * 0.79, wb * 0.57, 0];
+
+      // Fork steerer unit vector (front axle -> headTop) for crisp head-tube / crown / stem alignment
+      const fdx = headTop[0] - wb, fdy = headTop[1];
+      const fLen = Math.hypot(fdx, fdy);
+      const fux = fdx / fLen, fuy = fdy / fLen;
+      const forkAng = Math.atan2(fdy, fdx) - Math.PI / 2;
+      const headBot = [headTop[0] - fux * 0.135, headTop[1] - fuy * 0.135, 0];
+      const steererTop = [headTop[0] + fux * 0.045, headTop[1] + fuy * 0.045, 0];
+      const forkMidDist = fLen * 0.56;
+      const forkMid = [wb + fux * forkMidDist, fuy * forkMidDist, 0];
+      const forkArchDist = r + 0.045;
+      const forkArch = [wb + fux * forkArchDist, fuy * forkArchDist, 0];
+
+      // Frame tubes + proper Head Tube + Headset cups
+      frameGroup.add(
+        // Rear triangle (chainstays & seatstays)
+        makeTube([0, 0, 0.06], [bb[0], bb[1], 0.04], 0.020, matFrame),
+        makeTube([0, 0, -0.06], [bb[0], bb[1], -0.04], 0.020, matFrame),
+        makeTube([0, 0, 0.05], [seat[0], seat[1] - 0.08, 0.02], 0.017, matFrame),
+        makeTube([0, 0, -0.05], [seat[0], seat[1] - 0.08, -0.02], 0.017, matFrame),
+        // Main triangle (seat tube, down tube, top tube, head tube)
+        makeTube(bb, seat, 0.027, matFrame),
+        makeTube(bb, [headBot[0] + fux * 0.022, headBot[1] + fuy * 0.022, 0], 0.031, matFrame),
+        makeTube([seat[0], seat[1] - 0.04, 0], [headTop[0] - fux * 0.025, headTop[1] - fuy * 0.025, 0], 0.025, matFrame),
+        makeTube(headBot, headTop, 0.033, matFrame),
+        makeTube(headTop, steererTop, 0.021, matDark),
+        // Stem connecting steerer to handlebars
+        makeTube(steererTop, bars, 0.019, matDark),
+        // Suspension fork: lower legs, upper gold stanchions, crown & arch
+        makeTube([wb, 0, 0.058], [forkMid[0], forkMid[1], 0.054], 0.024, matFork),
+        makeTube([wb, 0, -0.058], [forkMid[0], forkMid[1], -0.054], 0.024, matFork),
+        makeTube([forkMid[0], forkMid[1], 0.052], [headBot[0], headBot[1], 0.052], 0.018, matGold),
+        makeTube([forkMid[0], forkMid[1], -0.052], [headBot[0], headBot[1], -0.052], 0.018, matGold),
+        makeTube([forkArch[0], forkArch[1], -0.056], [forkArch[0], forkArch[1], 0.056], 0.016, matFork),
+        // Wide MTB Handlebars + Lock-on Grips
+        makeTube([bars[0], bars[1], -0.34], [bars[0], bars[1], 0.34], 0.015, matDark),
+        makeTube([bars[0], bars[1], 0.20], [bars[0], bars[1], 0.35], 0.022, matGrip),
+        makeTube([bars[0], bars[1], -0.20], [bars[0], bars[1], -0.35], 0.022, matGrip),
+        makeTube([bars[0], bars[1], 0.19], [bars[0], bars[1], 0.205], 0.024, matHelmetStripe),
+        makeTube([bars[0], bars[1], -0.19], [bars[0], bars[1], -0.205], 0.024, matHelmetStripe)
+      );
+
+      // Fork crown block
+      const forkCrown = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.036, 0.138), matFork);
+      forkCrown.position.set(headBot[0], headBot[1], 0);
+      forkCrown.rotation.z = forkAng;
+      forkCrown.castShadow = true;
+      frameGroup.add(forkCrown);
+
+      // Dropper seatpost + Saddle
+      const postHeight = currentBikeKey === "dirt" ? 0.045 : 0.085;
+      const saddlePos = [seat[0] - 0.018, seat[1] + postHeight, 0];
+      frameGroup.add(makeTube(seat, saddlePos, 0.016, matDark));
+      const saddle = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.046, 0.12), matDark);
+      saddle.position.set(saddlePos[0] - 0.01, saddlePos[1] + 0.016, 0);
+      saddle.castShadow = true;
+      frameGroup.add(saddle);
+
+      // Bottom Bracket shell + Crankset (Chainring, Cassette, Chain, Crank Arms & Flat Pedals)
+      const bbShell = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.12, 10), matDark);
+      bbShell.rotation.x = Math.PI / 2;
+      bbShell.position.set(bb[0], bb[1], 0);
+      frameGroup.add(bbShell);
+
+      const chainring = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.082, 0.014, 16), matDark);
+      chainring.rotation.x = Math.PI / 2;
+      chainring.position.set(bb[0], bb[1], 0.056);
+      frameGroup.add(chainring);
+
+      const cassetteBig = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.016, 16), matDark);
+      cassetteBig.rotation.x = Math.PI / 2;
+      cassetteBig.position.set(0, 0, 0.054);
+      frameGroup.add(cassetteBig);
+
+      // Rear derailleur cage hanging below rear axle
+      frameGroup.add(makeTube([0, -0.02, 0.068], [-0.045, -0.115, 0.068], 0.012, matDark));
+
+      // Upper & lower chain runs
+      frameGroup.add(
+        makeTube([0, 0.064, 0.056], [bb[0], bb[1] + 0.078, 0.056], 0.007, matChain),
+        makeTube([0, -0.060, 0.056], [bb[0], bb[1] - 0.076, 0.056], 0.007, matChain),
+        // Level attack-position crank arms (front foot forward, rear foot back)
+        makeTube([bb[0], bb[1], 0.085], [bb[0] + 0.095, bb[1] + 0.012, 0.095], 0.015, matDark),
+        makeTube([bb[0], bb[1], -0.085], [bb[0] - 0.095, bb[1] - 0.012, -0.095], 0.015, matDark)
+      );
+      const pedalL = new THREE.Mesh(GEO_PEDAL, matDark);
+      pedalL.position.set(bb[0] + 0.095, bb[1] + 0.012, 0.135);
+      const pedalR = new THREE.Mesh(GEO_PEDAL, matDark);
+      pedalR.position.set(bb[0] - 0.095, bb[1] - 0.012, -0.135);
+      frameGroup.add(pedalL, pedalR);
+
+      // Hydraulic disc brake calipers (rear & front)
+      const rearCaliper = new THREE.Mesh(GEO_CALIPER, matDark);
+      rearCaliper.position.set(0.065, 0.095, 0.052);
+      const frontCaliper = new THREE.Mesh(GEO_CALIPER, matDark);
+      frontCaliper.position.set(wb - 0.065, 0.095, 0.052);
+      frameGroup.add(rearCaliper, frontCaliper);
+
+      // Bike-specific details: Santa Cruz-style low rear shock + orange water bottle!
+      if (currentBikeKey === "trail") {
+        const shockA = [bb[0] + 0.04, bb[1] + 0.14, 0];
+        const shockB = [bb[0] + 0.24, bb[1] + 0.18, 0];
+        frameGroup.add(makeTube(shockA, shockB, 0.022, matFork));
+      }
+      if (currentBikeKey === "trail" || currentBikeKey === "xco") {
+        const dtDx = headBot[0] - bb[0], dtDy = headBot[1] - bb[1];
+        const dtAng = Math.atan2(dtDy, dtDx);
+        const bottleGroup = new THREE.Group();
+        const bottleBody = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.165, 10), matBottle);
+        const bottleCap = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.034, 0.036, 10), matDark);
+        bottleCap.position.y = 0.098;
+        bottleGroup.add(bottleBody, bottleCap);
+        bottleGroup.position.set(bb[0] + dtDx * 0.44 - Math.sin(dtAng) * 0.062, bb[1] + dtDy * 0.44 + Math.cos(dtAng) * 0.062, 0);
+        bottleGroup.rotation.z = dtAng - Math.PI / 2;
+        frameGroup.add(bottleGroup);
+      }
+
+      bikeGroup.add(frameGroup);
+
+      // Articulated 3D Rider parts (MTB trail shorts, knee pads, bare shins, trail shoes, full trail helmet!)
+      const seg = (radTop, radBot, mat) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(radTop, radBot, 1, 10), mat); m.castShadow = true; bikeGroup.add(m); return m; };
+      const makeShoe = () => {
+        const g = new THREE.Group();
+        const upper = new THREE.Mesh(GEO_SHOE_UPPER, matShoe);
+        upper.position.y = 0.022; upper.castShadow = true; g.add(upper);
+        const sole = new THREE.Mesh(GEO_SHOE_SOLE, matSole);
+        sole.position.y = -0.026; g.add(sole);
+        return g;
+      };
+      const makeHelmet = () => {
+        const g = new THREE.Group();
+        // Modern sculpted ice-blue MTB trail helmet (Troy Lee / Fox style from reference!)
+        const shell = new THREE.Mesh(
+          new THREE.SphereGeometry(0.146, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55),
+          matHelmet
+        );
+        shell.scale.set(1.10, 0.96, 1.02);
+        shell.position.set(-0.012, 0.016, 0);
+        shell.rotation.z = 0.30;
+        shell.castShadow = true;
+        g.add(shell);
+
+        // Deep occipital rear drop cradle
+        const occip = new THREE.Mesh(
+          new THREE.SphereGeometry(0.142, 12, 10, Math.PI * 0.65, Math.PI * 0.70, Math.PI * 0.35, Math.PI * 0.35),
+          matHelmet
+        );
+        occip.scale.set(1.06, 0.96, 1.0);
+        occip.position.set(-0.020, -0.008, 0);
+        g.add(occip);
+
+        // Matching-color angular MTB peak visor flowing smoothly from the brow
+        const visor = new THREE.Mesh(new THREE.BoxGeometry(0.145, 0.016, 0.19), matHelmet);
+        visor.position.set(0.125, 0.088, 0);
+        visor.rotation.z = -0.32;
+        visor.castShadow = true;
+        g.add(visor);
+
+        // Dark chin strap framing jaw/ear + sporty MTB sunglasses!
+        for (const side of [1, -1]) {
+          const strap = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.14, 0.012), matDark);
+          strap.position.set(-0.01, -0.045, side * 0.125);
+          strap.rotation.z = 0.18;
+          g.add(strap);
+        }
+        const shades = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.042, 0.215), matSunglasses);
+        shades.position.set(0.105, 0.016, 0);
+        g.add(shades);
+
+        const nose = new THREE.Mesh(GEO_NOSE, matSkin);
+        nose.scale.set(1.15, 0.85, 0.82);
+        nose.position.set(0.130, -0.016, 0);
+        g.add(nose);
+        return g;
+      };
+      riderParts = {
+        torso: new THREE.Mesh(new THREE.CapsuleGeometry(0.14, 0.32, 6, 12), matJersey),
+        hips:  new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.15, 0.30), matShorts),
+        neck:  seg(0.044, 0.052, matSkin),
+        collar: new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.068, 0.045, 10), matJersey),
+        head:  new THREE.Mesh(new THREE.SphereGeometry(0.128, 16, 12), matSkin),
+        helmetGroup: makeHelmet(),
+        // Dark baggy MTB trail shorts + bare tanned calves + slate-blue crew socks + dark trail shoes
+        thighL: seg(0.094, 0.084, matShorts), shinL: seg(0.052, 0.042, matSkin),
+        thighR: seg(0.094, 0.084, matShorts), shinR: seg(0.052, 0.042, matSkin),
+        kneeL: new THREE.Mesh(GEO_KNEE, matSkin), kneeR: new THREE.Mesh(GEO_KNEE, matSkin),
+        ankleL: new THREE.Mesh(GEO_ANKLE, matSock), ankleR: new THREE.Mesh(GEO_ANKLE, matSock),
+        shoeL: makeShoe(), shoeR: makeShoe(),
+        // Charcoal t-shirt shoulders/sleeves + bare muscular forearms & dark MTB gloves
+        shL: new THREE.Mesh(GEO_SHOULDER, matJersey), shR: new THREE.Mesh(GEO_SHOULDER, matJersey),
+        uArmL: seg(0.050, 0.044, matJersey), fArmL: seg(0.041, 0.034, matSkin),
+        uArmR: seg(0.050, 0.044, matJersey), fArmR: seg(0.041, 0.034, matSkin),
+        elbowL: new THREE.Mesh(GEO_ELBOW, matSkin), elbowR: new THREE.Mesh(GEO_ELBOW, matSkin),
+        gloveL: new THREE.Mesh(GEO_GLOVE, matDark), gloveR: new THREE.Mesh(GEO_GLOVE, matDark),
+      };
+      riderParts.torso.castShadow = true;
+      riderParts.hips.castShadow = true;
+      riderParts.head.castShadow = true;
+      riderParts.gloveL.scale.set(1.12, 0.92, 1.08);
+      riderParts.gloveR.scale.set(1.12, 0.92, 1.08);
+      bikeGroup.add(
+        riderParts.torso, riderParts.hips, riderParts.collar,
+        riderParts.head, riderParts.helmetGroup,
+        riderParts.kneeL, riderParts.kneeR, riderParts.ankleL, riderParts.ankleR,
+        riderParts.shoeL, riderParts.shoeR,
+        riderParts.shL, riderParts.shR, riderParts.elbowL, riderParts.elbowR,
+        riderParts.gloveL, riderParts.gloveR
+      );
+    }
+
+    const _vDir = new THREE.Vector3();
+    const _vA = new THREE.Vector3();
+    const _vB = new THREE.Vector3();
+    const _vSh = new THREE.Vector3();
+    const _vGrip = new THREE.Vector3();
+    const _vMid = new THREE.Vector3();
+    const _vElbow = new THREE.Vector3();
+
+    function placeSeg(mesh, a, b) {
+      _vDir.subVectors(b, a);
+      const len = Math.max(0.01, _vDir.length());
+      mesh.position.copy(a).addScaledVector(_vDir, 0.5);
+      mesh.scale.set(1, len, 1);
+      mesh.quaternion.setFromUnitVectors(_vUp, _vDir.normalize());
+    }
+
+    function solveIK2D(ax, ay, bx, by, l1, l2, bendDir) {
+      const dx = bx - ax, dy = by - ay;
+      const d = Math.max(0.01, Math.min(l1 + l2 - 0.01, Math.hypot(dx, dy)));
+      const cosA = Math.max(-1, Math.min(1, (l1*l1 + d*d - l2*l2) / (2 * l1 * d)));
+      const ang = Math.atan2(dy, dx) + bendDir * Math.acos(cosA);
+      return [ax + Math.cos(ang) * l1, ay + Math.sin(ang) * l1];
+    }
+
+    function updateRider3D() {
+      const wb = bike.wheelbase;
+      const bbX = wb * 0.37, bbY = -0.02;
+      const barX = wb * 0.79, barY = wb * 0.57;
+
+      // 1. Hip position constrained to realistic leg reach (max 0.84m from pedals)
+      let hipX = bbX + state.rx * 0.44 - 0.06;
+      let hipY = bbY + 0.54 + state.ry * 0.24;
+      const hdx = hipX - bbX, hdy = hipY - bbY;
+      const hDist = Math.hypot(hdx, hdy);
+      if (hDist > 0.84) {
+        hipX = bbX + (hdx / hDist) * 0.84;
+        hipY = bbY + (hdy / hDist) * 0.84;
+      }
+
+      // 2. Ideal shoulder position along torso, then constrained to realistic arm reach (max 0.65m from bars)
+      //    so leaning far back naturally straightens the arms & hinges the back like a real MTB manual!
+      let shX = hipX + 0.30 + state.rx * 0.08;
+      let shY = hipY + 0.36 + state.ry * 0.08;
+      const sdx = shX - barX, sdy = shY - barY;
+      const sDist = Math.hypot(sdx, sdy);
+      const maxArm = 0.65;
+      if (sDist > maxArm) {
+        shX = barX + (sdx / sDist) * maxArm;
+        shY = barY + (sdy / sDist) * maxArm;
+      }
+
+      // Torso & baggy shorts hip-block
+      const torsoAng = Math.atan2(shY - hipY, shX - hipX) - Math.PI / 2;
+      riderParts.torso.position.set((hipX + shX) * 0.5, (hipY + shY) * 0.5, 0);
+      riderParts.torso.rotation.z = torsoAng;
+      riderParts.hips.position.set(hipX, hipY - 0.02, 0);
+      riderParts.hips.rotation.z = torsoAng * 0.5;
+
+      // Neck, collar, head & unified MTB trail helmet
+      const hx = shX + 0.085, hy = shY + 0.185;
+      _vA.set(shX + 0.015, shY + 0.015, 0);
+      _vB.set(hx - 0.01, hy - 0.045, 0);
+      placeSeg(riderParts.neck, _vA, _vB);
+      riderParts.collar.position.set(shX + 0.022, shY + 0.04, 0);
+      riderParts.collar.rotation.z = torsoAng * 0.65;
+      riderParts.head.position.set(hx, hy, 0);
+      riderParts.helmetGroup.position.set(hx, hy, 0);
+      riderParts.helmetGroup.rotation.z = 0.0;
+
+      // Left & Right Legs aligned cleanly to the level flat pedals!
+      const pedLX = bbX + 0.095, pedLY = bbY + 0.055;
+      const pedRX = bbX - 0.095, pedRY = bbY + 0.032;
+      const [kxL, kyL] = solveIK2D(hipX, hipY, pedLX, pedLY, 0.44, 0.44, 1);
+      const [kxR, kyR] = solveIK2D(hipX, hipY, pedRX, pedRY, 0.44, 0.44, 1);
+      placeSeg(riderParts.thighL, _vA.set(hipX, hipY, 0.11), _vB.set(kxL, kyL, 0.125));
+      placeSeg(riderParts.shinL,  _vA.set(kxL, kyL, 0.125), _vB.set(pedLX - 0.02, pedLY + 0.03, 0.135));
+      placeSeg(riderParts.thighR, _vA.set(hipX, hipY, -0.11), _vB.set(kxR, kyR, -0.125));
+      placeSeg(riderParts.shinR,  _vA.set(kxR, kyR, -0.125), _vB.set(pedRX - 0.02, pedRY + 0.03, -0.135));
+      riderParts.kneeL.position.set(kxL, kyL, 0.125);
+      riderParts.kneeR.position.set(kxR, kyR, -0.125);
+      riderParts.ankleL.position.set(pedLX - 0.02, pedLY + 0.03, 0.135);
+      riderParts.ankleR.position.set(pedRX - 0.02, pedRY + 0.03, -0.135);
+      riderParts.shoeL.position.set(pedLX + 0.02, pedLY + 0.005, 0.135);
+      riderParts.shoeR.position.set(pedRX + 0.02, pedRY + 0.005, -0.135);
+
+      // Left & Right Arms — True 3D MTB "elbows OUT" attack position with smooth joints & gloves!
+      for (const side of [1, -1]) {
+        _vSh.set(shX, shY, side * 0.165);
+        _vGrip.set(barX, barY, side * 0.295);
+        _vMid.addVectors(_vSh, _vGrip).multiplyScalar(0.5);
+        const d = Math.min(0.67, _vSh.distanceTo(_vGrip));
+        const bend = Math.sqrt(Math.max(0.001, 0.34 * 0.34 - (d * 0.5) * (d * 0.5)));
+        _vElbow.set(_vMid.x - bend * 0.18, _vMid.y + bend * 0.22, _vMid.z + side * bend * 0.94);
+        const isL = side > 0;
+        (isL ? riderParts.shL : riderParts.shR).position.copy(_vSh);
+        (isL ? riderParts.elbowL : riderParts.elbowR).position.copy(_vElbow);
+        (isL ? riderParts.gloveL : riderParts.gloveR).position.copy(_vGrip);
+        placeSeg(isL ? riderParts.uArmL : riderParts.uArmR, _vSh, _vElbow);
+        placeSeg(isL ? riderParts.fArmL : riderParts.fArmR, _vElbow, _vGrip);
+      }
+    }
+
+    // Pre-allocated 3D Dust Particle Pool (zero runtime material/mesh allocation or GC churn!)
+    const DUST_POOL_SIZE = 48;
+    const dustGeo = new THREE.DodecahedronGeometry(0.08, 0);
+    SHARED_GEOS.add(dustGeo);
+    const dustPool = [];
+    for (let i = 0; i < DUST_POOL_SIZE; i++) {
+      const m = new THREE.Mesh(dustGeo, new THREE.MeshBasicMaterial({ color: 0xd9b891, transparent: true, opacity: 0.7 }));
+      m.visible = false;
+      scene.add(m);
+      dustPool.push({ mesh: m, vx: 0, vy: 0, vz: 0, life: 0, active: false });
+    }
+    let dustCursor = 0;
+    function spawnDust3D(x, y, count = 4) {
+      for (let i = 0; i < count; i++) {
+        const d = dustPool[dustCursor];
+        dustCursor = (dustCursor + 1) % DUST_POOL_SIZE;
+        d.mesh.position.set(x, y + 0.08, (Math.random() - 0.5) * 0.35);
+        d.mesh.scale.setScalar(1);
+        d.mesh.material.opacity = 0.65;
+        d.mesh.visible = true;
+        d.vx = (Math.random() - 0.8) * 2.5;
+        d.vy = 0.8 + Math.random() * 1.6;
+        d.vz = (Math.random() - 0.5) * 1.2;
+        d.life = 0.45;
+        d.active = true;
+      }
+    }
+
+    // =========================================================================
+    // INPUT & STATE
+    // =========================================================================
+    const hudDist = document.getElementById("hudDist");
+    const hudBest = document.getElementById("hudBest");
+    const hudCountdown = document.getElementById("hudCountdown");
+    const hudSpeed = document.getElementById("hudSpeed");
+    const speedoArc = document.getElementById("speedoArc");
+    const hudSlope = document.getElementById("hudSlope");
+    const statusBanner = document.getElementById("statusBanner");
+    const balanceDot = document.getElementById("balanceDot");
+    const pad2d = document.getElementById("pad2d");
+    const padKnob = document.getElementById("padKnob");
+    const brakeBtn = document.getElementById("brakeBtn");
+    const brakeFill = document.getElementById("brakeFill");
+    const gameOverModal = document.getElementById("gameOverModal");
+    const modalTitle = document.getElementById("modalTitle");
+    const modalDist = document.getElementById("modalDist");
+    const modalStats = document.getElementById("modalStats");
+
+    let currentBikeKey = "trail";
+    let bike = BIKES[currentBikeKey];
+    let terrain = null;
+    let state = {};
+    const GRAV = 9.81;
+
+    const input = {
+      rxTarget: 0, ryTarget: 0, brake: false, brakeTarget: null, brakePointerId: null, brakeStartY: 0,
+      padActive: false, padPointerId: null,
+      keys: { left: false, right: false, up: false, down: false, brake: false },
+    };
+
+    function updatePadVisual(rx, ry) {
+      padKnob.style.left = `${50 + rx * 38}%`;
+      padKnob.style.top = `${50 - ry * 38}%`;
+    }
+    function setPad(cx, cy) {
+      const r = pad2d.getBoundingClientRect();
+      input.rxTarget = Math.max(-1, Math.min(1, ((cx - r.left) / r.width - 0.5) * 2.25));
+      input.ryTarget = Math.max(-1, Math.min(1, -(((cy - r.top) / r.height - 0.5) * 2.25)));
+      updatePadVisual(input.rxTarget, input.ryTarget);
+    }
+    pad2d.addEventListener("pointerdown", (e) => { e.preventDefault(); audio.init(); input.padActive = true; input.padPointerId = e.pointerId; pad2d.setPointerCapture(e.pointerId); setPad(e.clientX, e.clientY); });
+    pad2d.addEventListener("pointermove", (e) => { if (input.padActive && e.pointerId === input.padPointerId) { e.preventDefault(); setPad(e.clientX, e.clientY); } });
+    const endPad = (e) => { if (e.pointerId !== input.padPointerId) return; input.padActive = false; input.padPointerId = null; input.rxTarget = 0; input.ryTarget = 0; updatePadVisual(0, 0); };
+    pad2d.addEventListener("pointerup", endPad); pad2d.addEventListener("pointercancel", endPad);
+
+    brakeBtn.addEventListener("pointerdown", (e) => { e.preventDefault(); audio.init(); input.brake = true; input.brakePointerId = e.pointerId; input.brakeStartY = e.clientY; input.brakeTarget = null; brakeBtn.setPointerCapture(e.pointerId); audio.brake(); });
+    brakeBtn.addEventListener("pointermove", (e) => {
+      if (!input.brake || e.pointerId !== input.brakePointerId) return;
+      e.preventDefault();
+      if (Math.abs(e.clientY - input.brakeStartY) > 8 || input.brakeTarget !== null) {
+        const rect = brakeBtn.getBoundingClientRect();
+        input.brakeTarget = Math.max(0.08, Math.min(1, 1 - (e.clientY - rect.top) / rect.height));
+      }
+    });
+    const endBrake = (e) => { if (e.pointerId !== undefined && input.brakePointerId !== null && e.pointerId !== input.brakePointerId) return; input.brake = false; input.brakePointerId = null; input.brakeTarget = null; };
+    brakeBtn.addEventListener("pointerup", endBrake); brakeBtn.addEventListener("pointercancel", endBrake);
+
+    window.addEventListener("keydown", (e) => {
+      if (["Space","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.code)) e.preventDefault();
+      audio.init();
+      if (e.code === "ArrowLeft" || e.code === "KeyA") input.keys.left = true;
+      if (e.code === "ArrowRight" || e.code === "KeyD") input.keys.right = true;
+      if (e.code === "ArrowUp" || e.code === "KeyW") input.keys.up = true;
+      if (e.code === "ArrowDown" || e.code === "KeyS") input.keys.down = true;
+      if (e.code === "Space" || e.code === "ShiftLeft") { if (!input.keys.brake) audio.brake(); input.keys.brake = true; }
+      if (e.code === "KeyR") resetRun();
+      if (e.code === "KeyM") toggleMusic();
+      if (e.code === "Enter" && state.phase === "failed") resetRun();
+    });
+    window.addEventListener("keyup", (e) => {
+      if (e.code === "ArrowLeft" || e.code === "KeyA") input.keys.left = false;
+      if (e.code === "ArrowRight" || e.code === "KeyD") input.keys.right = false;
+      if (e.code === "ArrowUp" || e.code === "KeyW") input.keys.up = false;
+      if (e.code === "ArrowDown" || e.code === "KeyS") input.keys.down = false;
+      if (e.code === "Space" || e.code === "ShiftLeft") input.keys.brake = false;
+    });
+
+    document.querySelectorAll("[data-bike]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        audio.init(); currentBikeKey = btn.dataset.bike;
+        document.querySelectorAll("[data-bike]").forEach((b) => b.classList.toggle("active", b === btn));
+        btn.blur(); resetRun();
+      });
+    });
+    const btnMusic = document.getElementById("btnMusic");
+    function toggleMusic() {
+      audio.init();
+      audio.musicOn = !audio.musicOn;
+      btnMusic.classList.toggle("active", audio.musicOn);
+      btnMusic.textContent = audio.musicOn ? "🎸" : "🔇";
+    }
+    btnMusic.addEventListener("click", (e) => { e.target.blur(); toggleMusic(); });
+    document.getElementById("btnRestart").addEventListener("click", (e) => { e.target.blur(); resetRun(); });
+    document.getElementById("btnRetryModal").addEventListener("click", () => resetRun());
+
+    function resetRun() {
+      bike = BIKES[currentBikeKey];
+      terrain = new Terrain(Math.floor(Math.random() * 999999) + 1);
+      while (worldGroup.children.length) {
+        const old = worldGroup.children[0];
+        worldGroup.remove(old);
+        disposeObjectGeometries(old);
+      }
+      spawnedChunks.length = 0;
+      nextMarkerDist = 25;
+      pbMarkerPlaced = false;
+      pbBeatenAnnounced = false;
+      for (let i = 0; i < dustPool.length; i++) {
+        dustPool[i].active = false;
+        dustPool[i].mesh.visible = false;
+      }
+      builtTerrainX = -8; builtPropX = -6; builtMtnX = -40;
+      rebuildBikeMesh();
+
+      const t0 = terrain.sample(2);
+      state = {
+        x: 2.0, y: t0.y + bike.wheelRadius, vx: 7.2, vy: 7.2 * t0.slope,
+        theta: Math.atan(t0.slope), omega: 0, wheelSpin: 0,
+        rx: 0, ry: -0.1, vrx: 0, vry: 0, brakeLevel: 0, suspComp: 0,
+        rearGrounded: true, airTime: 0, phase: "rollin",
+        manualStartX: 0, manualDist: 0, maxSpeedKmh: 0, airCount: 0, comWorldX: 0.4,
+      };
+      populateWorldAhead(state.x);
+      updateTrailMarkers();
+      gameOverModal.classList.remove("show");
+      statusBanner.style.opacity = "1";
+      statusBanner.textContent = "Dra bakover for å starte manualen!";
+      hudDist.className = "dist-big waiting";
+      hudDist.textContent = "0.0 m";
+      const bestStart = loadBests()[currentBikeKey] || 0;
+      hudBest.textContent = `${bestStart.toFixed(1)} m`;
+      hudCountdown.className = "pb-countdown";
+      hudCountdown.textContent = bestStart > 0.5 ? `🏆 -${bestStart.toFixed(1)} m til rekord` : "";
+    }
+
+    function triggerFail(reason) {
+      if (state.phase === "failed") return;
+      state.phase = "failed"; audio.fail();
+      spawnDust3D(state.x, state.y - bike.wheelRadius, 10);
+      const d = state.manualDist;
+      const isNew = d > 0.5 && saveBest(currentBikeKey, d);
+      const best = loadBests()[currentBikeKey] || d;
+      hudBest.textContent = `${best.toFixed(1)} m`;
+      modalTitle.textContent = isNew ? "NY 3D-REKORD! 🏆" : reason;
+      modalDist.textContent = `${d.toFixed(1)} m`;
+      modalStats.innerHTML = `Sykkel: <strong>${bike.name}</strong><br/>Toppfart: <strong>${Math.round(state.maxSpeedKmh)} km/t</strong> · Hopp landet: <strong>${state.airCount}</strong><br/>Rekord: <strong>${best.toFixed(1)} m</strong>`;
+      setTimeout(() => gameOverModal.classList.add("show"), 350);
+    }
+
+    // =========================================================================
+    // 120Hz PHYSICS STEP (Exact tuned balance feel!)
+    // =========================================================================
+    function stepPhysics(dt) {
+      if (!input.padActive) {
+        const kx = (input.keys.right ? 1 : 0) - (input.keys.left ? 1 : 0);
+        const ky = (input.keys.up ? 1 : 0) - (input.keys.down ? 1 : 0);
+        const rate = 11.5;
+        if (kx !== 0) input.rxTarget = Math.max(-1, Math.min(1, input.rxTarget + kx * rate * (kx * input.rxTarget < 0 ? 2.0 : 1.0) * dt));
+        else { input.rxTarget *= Math.pow(0.0006, dt); if (Math.abs(input.rxTarget) < 0.01) input.rxTarget = 0; }
+        if (ky !== 0) input.ryTarget = Math.max(-1, Math.min(1, input.ryTarget + ky * rate * dt));
+        else input.ryTarget *= Math.pow(0.02, dt);
+        updatePadVisual(input.rxTarget, input.ryTarget);
+      }
+
+      if (state.phase === "failed") {
+        state.vx *= Math.pow(0.12, dt);
+        state.x += state.vx * dt;
+        const rg = terrain.sample(state.x);
+        state.y = rg.y + bike.wheelRadius;
+        // Keep front wheel cleanly ABOVE the ground while coasting to a stop (no clipping!)
+        for (let iter = 0; iter < 2; iter++) {
+          const fx = state.x + bike.wheelbase * Math.cos(state.theta);
+          const fg = terrain.sample(fx);
+          const dy = (fg.y + bike.wheelRadius) - state.y;
+          const minTheta = Math.asin(Math.max(-0.98, Math.min(0.98, dy / bike.wheelbase)));
+          if (state.theta < minTheta) state.theta = minTheta;
+        }
+        state.wheelSpin += (state.vx / bike.wheelRadius) * dt;
+        return;
+      }
+
+      const braking = input.brake || input.keys.brake;
+      if (braking) {
+        if (input.brake && input.brakeTarget !== null) state.brakeLevel += (input.brakeTarget - state.brakeLevel) * Math.min(1, 28 * dt);
+        else { if (state.brakeLevel < 0.14) state.brakeLevel = 0.14; state.brakeLevel = Math.min(1.0, state.brakeLevel + 2.6 * dt); }
+      } else {
+        state.brakeLevel = Math.max(0, state.brakeLevel - 16.0 * dt);
+      }
+      const effBrake = state.brakeLevel > 0.01 ? Math.pow(state.brakeLevel, 1.15) : 0;
+
+      const prevRx = state.rx, prevRy = state.ry;
+      state.rx += (input.rxTarget - state.rx) * Math.min(1, 34.0 * dt);
+      state.ry += (input.ryTarget - state.ry) * Math.min(1, 34.0 * dt);
+      state.vrx = (state.rx - prevRx) / dt;
+      state.vry = (state.ry - prevRy) / dt;
+
+      const rearG = terrain.sample(state.x);
+      const slopeAng = Math.atan(rearG.slope), cosS = Math.cos(slopeAng), sinS = Math.sin(slopeAng);
+      const groundY = rearG.y + bike.wheelRadius;
+      const wasG = state.rearGrounded;
+
+      if (state.y <= groundY + 0.035 && state.vy <= state.vx * rearG.slope + 1.8) {
+        const launch = (state.vx * state.vx * (-rearG.curv) + Math.max(0, state.vry) * 2.2) > GRAV * cosS * 0.92 && state.vx > 5.0;
+        if (!launch) {
+          if (!wasG && state.airTime > 0.25) {
+            state.suspComp = Math.min(1, Math.abs(state.vy) * 0.14);
+            if (state.phase === "manual") { state.airCount++; audio.land(); spawnDust3D(state.x, rearG.y, 7); }
+          }
+          state.rearGrounded = true; state.airTime = 0; state.y = groundY;
+          let vTan = state.vx * cosS + state.vy * sinS;
+          // Gravity accelerates strongly on steep downhills!
+          let aTan = -GRAV * sinS * 1.18;
+          const pumpDown = Math.max(0, -state.vry);
+          if (rearG.slope < -0.05 || rearG.curv > 0.02) aTan += pumpDown * bike.pumpGain * (1.25 + Math.max(0, rearG.curv * 14));
+          aTan -= bike.drag * 0.65 * (0.85 + (state.ry + 1) * 0.15) * vTan * Math.abs(vTan) + 0.08;
+          if (effBrake > 0) { aTan -= bike.brakeDecel * effBrake; if (Math.random() < 0.35 * effBrake) spawnDust3D(state.x, rearG.y, 1); }
+          vTan = Math.max(2.6, Math.min(26.0, vTan + aTan * dt));
+          state.vx = vTan * cosS; state.vy = vTan * sinS;
+          state.wheelSpin += (vTan / bike.wheelRadius) * dt;
+          audio.freehub(vTan, dt);
+        } else {
+          state.rearGrounded = false;
+          state.vy += Math.max(0, state.vry) * 0.85;
+          spawnDust3D(state.x, rearG.y, 4);
+        }
+      } else {
+        state.rearGrounded = false;
+      }
+
+      if (!state.rearGrounded) {
+        state.airTime += dt; state.vy -= GRAV * dt; state.vx *= Math.pow(0.992, dt);
+        state.wheelSpin += (state.vx / bike.wheelRadius) * dt * 0.7;
+      }
+      state.x += state.vx * dt; state.y += state.vy * dt;
+      state.suspComp = Math.max(0, state.suspComp - dt * 4.5);
+
+      const comLocalX = bike.riderBaseX + state.rx * bike.riderRangeX;
+      const comLocalY = (bike.riderBaseY + state.ry * bike.riderRangeY) * (1.0 - Math.max(0, state.rx) * 0.18) - state.suspComp * 0.12;
+      const effTheta = state.theta * 0.68;
+      const comWorldX = comLocalX * Math.cos(effTheta) - comLocalY * Math.sin(effTheta);
+      state.comWorldX = comWorldX;
+
+      const effInertia = bike.inertia * (0.65 + 0.45 * (comLocalX*comLocalX + comLocalY*comLocalY));
+      let torque = -78.0 * GRAV * comWorldX * 0.56 - Math.max(-5, Math.min(5, state.vrx)) * 5.0;
+      if (state.rearGrounded && state.omega > 0 && input.rxTarget > -0.15) state.omega *= Math.pow(0.04, dt);
+      if (state.rearGrounded && effBrake > 0) {
+        if (state.omega > 0) state.omega *= Math.pow(Math.max(0.002, 1 - effBrake * 0.995), dt * 4.5);
+        torque -= bike.brakeTorque * effBrake * (state.phase === "manual" ? 1.35 : 0.9);
+      }
+      const damping = (state.rearGrounded ? 4.8 : 1.8) * (1.0 + Math.max(0, -state.ry) * 0.5);
+      torque -= state.omega * damping * (effInertia / 24.0);
+      if (!state.rearGrounded) torque += -state.rx * 18.0;
+
+      state.omega = Math.max(-2.5, Math.min(2.4, state.omega + (torque / effInertia) * dt));
+      state.theta += state.omega * dt;
+
+      // Exact front-wheel ground contact check (iterated so front tire NEVER clips through terrain!)
+      let frontX = state.x + bike.wheelbase * Math.cos(state.theta);
+      let frontY = state.y + bike.wheelbase * Math.sin(state.theta);
+      let frontG = terrain.sample(frontX);
+      let clearance = (frontY - bike.wheelRadius) - frontG.y;
+
+      if (clearance <= 0) {
+        for (let iter = 0; iter < 2; iter++) {
+          frontX = state.x + bike.wheelbase * Math.cos(state.theta);
+          frontG = terrain.sample(frontX);
+          const dy = (frontG.y + bike.wheelRadius) - state.y;
+          const targetTheta = Math.asin(Math.max(-0.98, Math.min(0.98, dy / bike.wheelbase)));
+          if (state.theta < targetTheta) state.theta = targetTheta;
+        }
+        if (state.omega < 0) state.omega = 0;
+        if (state.phase === "manual") { triggerFail("Forhjulet tok nedi!"); return; }
+      } else if (state.phase === "rollin" && clearance > 0.14 && state.rearGrounded) {
+        state.phase = "manual"; state.manualStartX = state.x; audio.start();
+        statusBanner.style.opacity = "0"; hudDist.className = "dist-big";
+      }
+
+      if ((state.theta * 180) / Math.PI > 122) { triggerFail("Loop-out! Tipp bakover 😅"); return; }
+
+      if (state.phase === "manual") state.manualDist = Math.max(0, state.x - state.manualStartX);
+      const kmh = Math.hypot(state.vx, state.vy) * 3.6;
+      if (kmh > state.maxSpeedKmh) state.maxSpeedKmh = kmh;
+
+      // Update pre-allocated 3D dust particles
+      for (let i = 0; i < dustPool.length; i++) {
+        const d = dustPool[i];
+        if (!d.active) continue;
+        d.vy -= 4.5 * dt;
+        d.mesh.position.x += d.vx * dt; d.mesh.position.y += d.vy * dt; d.mesh.position.z += d.vz * dt;
+        d.life -= dt; d.mesh.material.opacity = Math.max(0, d.life * 1.4);
+        d.mesh.scale.setScalar(1 + (0.45 - d.life) * 2.5);
+        if (d.life <= 0) { d.active = false; d.mesh.visible = false; }
+      }
+    }
+
+    // =========================================================================
+    // MAIN LOOP & 3D CAMERA
+    // =========================================================================
+    window.addEventListener("resize", () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    let last = performance.now(), acc = 0;
+    const FIXED_DT = 1 / 120;
+    const _targetCamPos = new THREE.Vector3();
+
+    function animate(now) {
+      const dt = Math.min(0.04, (now - last) / 1000);
+      last = now; acc += dt;
+      while (acc >= FIXED_DT) { stepPhysics(FIXED_DT); acc -= FIXED_DT; }
+
+      populateWorldAhead(state.x);
+      updateTrailMarkers();
+
+      // Sync 3D bike & rider transforms
+      bikeGroup.position.set(state.x, state.y, 0);
+      bikeGroup.rotation.z = state.theta;
+      rearWheelMesh.rotation.z = -state.wheelSpin;
+      frontWheelMesh.rotation.z = -state.wheelSpin;
+      rearWheelMesh.userData.rotor.material = state.brakeLevel > 0.1 ? matRotorHot : matRotor;
+      updateRider3D();
+
+      // Dynamic 3/4 side-angle 3D camera (shows depth of forest & trail!)
+      const lookX = state.x + Math.min(4.6, state.vx * 0.32);
+      _targetCamPos.set(lookX - 0.8, state.y + 2.3, 10.6);
+      camera.position.lerp(_targetCamPos, 0.12);
+      camera.lookAt(lookX + 0.6, state.y + 0.55, -0.5);
+
+      // Follow sunlight & sun sphere with rider
+      sunLight.position.set(state.x + 14, state.y + 22, 12);
+      sunLight.target.position.set(state.x + 2, state.y, 0);
+      sunMesh.position.set(state.x + 70, state.y + 32, -85);
+
+      // Update minimal HUD + PB countdown + animated Speedometer arc + subtle speed FOV
+      brakeFill.style.height = `${Math.round(state.brakeLevel * 100)}%`;
+      if (state.phase === "manual") {
+        hudDist.textContent = `${state.manualDist.toFixed(1)} m`;
+        const bestNow = loadBests()[currentBikeKey] || 0;
+        if (bestNow > 0.5) {
+          const rem = bestNow - state.manualDist;
+          if (rem > 0) {
+            hudCountdown.className = "pb-countdown";
+            hudCountdown.textContent = `🏆 -${rem.toFixed(1)} m til rekord`;
+          } else {
+            hudCountdown.className = "pb-countdown beaten";
+            hudCountdown.textContent = `🔥 NY REKORD! (+${Math.abs(rem).toFixed(1)} m)`;
+            if (!pbBeatenAnnounced) {
+              pbBeatenAnnounced = true;
+              audio.land();
+              spawnDust3D(state.x, state.y - bike.wheelRadius, 12);
+            }
+          }
+        }
+      }
+      const kmh = Math.hypot(state.vx, state.vy) * 3.6;
+      hudSpeed.textContent = `${Math.round(kmh)}`;
+      const speedFrac = Math.max(0, Math.min(1, kmh / 85));
+      speedoArc.style.strokeDashoffset = `${(94.25 * (1 - speedFrac)).toFixed(1)}`;
+      speedoArc.style.stroke = kmh > 60 ? "#ff5252" : kmh > 40 ? "#ff9f43" : "#4ce89a";
+
+      const targetFov = 44 + Math.max(0, kmh - 32) * 0.18;
+      if (Math.abs(camera.fov - targetFov) > 0.05) {
+        camera.fov += (targetFov - camera.fov) * 0.08;
+        camera.updateProjectionMatrix();
+      }
+      const sl = terrain.sample(state.x).slope * 100;
+      hudSlope.textContent = `${sl > 0 ? "+" : ""}${Math.round(sl)}%`;
+
+      // Update top balance-point dot
+      const bPct = Math.max(4, Math.min(96, 50 + state.comWorldX * 75));
+      balanceDot.style.left = `${bPct}%`;
+      balanceDot.style.background = Math.abs(state.comWorldX) < 0.09 ? "#4ce89a" : (state.comWorldX < 0 ? "#ff5f69" : "#ffd66b");
+
+      renderer.render(scene, camera);
+      requestAnimationFrame(animate);
+    }
+
+    resetRun();
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>

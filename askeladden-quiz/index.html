@@ -1,0 +1,1454 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Askeladdens Norgesquiz</title>
+  <style>
+    :root {
+      --red: #ba0c2f;
+      --red-dark: #8f0823;
+      --blue: #00205b;
+      --blue-light: #1a4789;
+      --cream: #fffaf0;
+      --gold: #f5b82e;
+      --pine: #1e4d3a;
+      --green-ok: #2e8b57;
+      --green-bg: #e6f7ee;
+      --wrong-bg: #fdeaea;
+      --text: #1c2434;
+      --muted: #5a667a;
+      --card-shadow: 0 18px 45px rgba(0, 24, 64, 0.24);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: "Avenir Next", "Nunito", "Segoe UI", system-ui, -apple-system, sans-serif;
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+      background: linear-gradient(180deg, #5da7df 0%, #9fd2f0 38%, #f8e5c8 68%, #2e6d9c 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      position: relative;
+    }
+
+    /* Animated Norwegian landscape background */
+    .scenery {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .scenery svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .cloud {
+      animation: drift 42s linear infinite;
+    }
+    .cloud-slow {
+      animation: drift 64s linear infinite;
+    }
+    @keyframes drift {
+      0% { transform: translateX(-120px); }
+      100% { transform: translateX(1560px); }
+    }
+
+    .water-shimmer {
+      animation: shimmer 5s ease-in-out infinite alternate;
+    }
+    @keyframes shimmer {
+      0% { opacity: 0.25; transform: translateX(-8px); }
+      100% { opacity: 0.6; transform: translateX(8px); }
+    }
+
+    .aurora {
+      opacity: 0;
+      transition: opacity 1s ease;
+    }
+    body.high-streak .aurora {
+      opacity: 0.55;
+    }
+
+    /* Main game layout */
+    .game-shell {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      max-width: 780px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* Top HUD */
+    .hud {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      background: rgba(255, 250, 240, 0.92);
+      backdrop-filter: blur(8px);
+      border: 2px solid rgba(255, 255, 255, 0.85);
+      border-radius: 20px;
+      padding: 12px 18px;
+      box-shadow: 0 10px 26px rgba(0, 32, 91, 0.16);
+    }
+
+    .hud-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .flag-pill {
+      width: 30px;
+      height: 22px;
+      border-radius: 5px;
+      overflow: hidden;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.18);
+      flex-shrink: 0;
+    }
+
+    .hud-title {
+      font-size: 1.12rem;
+      font-weight: 800;
+      color: var(--blue);
+      letter-spacing: -0.02em;
+    }
+
+    .hud-stats {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .stat-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #fff;
+      border: 1.5px solid #e5dfd2;
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-weight: 700;
+      font-size: 0.92rem;
+      color: var(--blue);
+    }
+
+    .lives {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 1.25rem;
+    }
+
+    .heart {
+      display: inline-block;
+      transition: transform 0.35s ease, opacity 0.35s ease, filter 0.35s ease;
+    }
+
+    .heart.lost {
+      opacity: 0.25;
+      filter: grayscale(1);
+      transform: scale(0.8);
+    }
+
+    .heart.hit {
+      animation: heartBreak 0.45s ease;
+    }
+
+    @keyframes heartBreak {
+      0% { transform: scale(1.3); }
+      40% { transform: scale(0.7) rotate(-14deg); }
+      70% { transform: scale(1.05) rotate(10deg); }
+      100% { transform: scale(0.8); }
+    }
+
+    .sound-btn {
+      background: #fff;
+      border: 1.5px solid #e5dfd2;
+      border-radius: 999px;
+      width: 36px;
+      height: 36px;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      font-size: 1.05rem;
+      transition: transform 0.15s ease, background 0.15s ease;
+    }
+
+    .sound-btn:hover {
+      transform: scale(1.07);
+      background: #fff5e0;
+    }
+
+    /* Progress trail (10 stepping stones) */
+    .trail-card {
+      background: rgba(255, 250, 240, 0.88);
+      backdrop-filter: blur(8px);
+      border-radius: 16px;
+      padding: 10px 16px;
+      border: 2px solid rgba(255, 255, 255, 0.8);
+      box-shadow: 0 8px 20px rgba(0, 32, 91, 0.12);
+    }
+
+    .trail-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    .trail-steps {
+      display: grid;
+      grid-template-columns: repeat(10, 1fr);
+      gap: 6px;
+    }
+
+    .step-dot {
+      height: 12px;
+      border-radius: 999px;
+      background: #e3dccb;
+      transition: all 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+      position: relative;
+    }
+
+    .step-dot.done {
+      background: linear-gradient(90deg, #2e8b57, #48b878);
+      box-shadow: 0 0 10px rgba(46, 139, 87, 0.45);
+    }
+
+    .step-dot.current {
+      background: linear-gradient(90deg, var(--gold), #ffcf5c);
+      transform: scaleY(1.25);
+      box-shadow: 0 0 10px rgba(245, 184, 46, 0.55);
+    }
+
+    /* Main stage: Askeladden + Quiz Card */
+    .stage {
+      display: grid;
+      grid-template-columns: 210px 1fr;
+      gap: 16px;
+      align-items: end;
+    }
+
+    @media (max-width: 680px) {
+      .stage {
+        grid-template-columns: 1fr;
+        align-items: center;
+      }
+      .hero-panel {
+        flex-direction: row !important;
+        justify-content: center;
+        gap: 12px;
+      }
+      .askeladden-wrap {
+        width: 120px !important;
+        height: 135px !important;
+      }
+    }
+
+    .hero-panel {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .speech-bubble {
+      background: var(--cream);
+      border: 2.5px solid var(--blue);
+      border-radius: 18px;
+      padding: 10px 14px;
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--blue);
+      text-align: center;
+      line-height: 1.3;
+      box-shadow: 0 8px 18px rgba(0, 32, 91, 0.16);
+      position: relative;
+      min-height: 54px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+    }
+
+    .speech-bubble::after {
+      content: "";
+      position: absolute;
+      bottom: -10px;
+      left: 50%;
+      transform: translateX(-50%);
+      border-width: 10px 9px 0 9px;
+      border-style: solid;
+      border-color: var(--blue) transparent transparent transparent;
+    }
+
+    .speech-bubble::before {
+      content: "";
+      position: absolute;
+      bottom: -7px;
+      left: 50%;
+      transform: translateX(-50%);
+      border-width: 8px 7px 0 7px;
+      border-style: solid;
+      border-color: var(--cream) transparent transparent transparent;
+      z-index: 1;
+    }
+
+    .askeladden-wrap {
+      width: 195px;
+      height: 220px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      filter: drop-shadow(0 12px 14px rgba(0, 24, 64, 0.25));
+    }
+
+    .askeladden-svg {
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+    }
+
+    /* Askeladden animations */
+    .askeladden-body {
+      transform-origin: 100px 180px;
+      animation: idleBob 2.6s ease-in-out infinite;
+    }
+
+    @keyframes idleBob {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50% { transform: translateY(-5px) rotate(1deg); }
+    }
+
+    .askeladden-wrap.happy .askeladden-body {
+      animation: happyJump 0.55s ease-in-out 2;
+    }
+
+    @keyframes happyJump {
+      0%, 100% { transform: translateY(0) scale(1); }
+      45% { transform: translateY(-20px) scale(1.05); }
+    }
+
+    .askeladden-wrap.oops .askeladden-body {
+      animation: oopsShake 0.45s ease-in-out;
+    }
+
+    @keyframes oopsShake {
+      0%, 100% { transform: translateX(0) rotate(0deg); }
+      25% { transform: translateX(-8px) rotate(-5deg); }
+      60% { transform: translateX(8px) rotate(5deg); }
+    }
+
+    .askeladden-wrap.win .askeladden-body {
+      animation: happyJump 0.55s ease-in-out infinite;
+    }
+
+    .eye-lid {
+      transform-origin: center;
+      animation: blink 4.4s infinite;
+    }
+
+    @keyframes blink {
+      0%, 94%, 100% { transform: scaleY(1); }
+      97% { transform: scaleY(0.1); }
+    }
+
+    .sparkles, .crown, .sweat-drop {
+      opacity: 0;
+      transition: opacity 0.25s ease;
+    }
+    .askeladden-wrap.happy .sparkles,
+    .askeladden-wrap.win .sparkles {
+      opacity: 1;
+    }
+    .askeladden-wrap.win .crown {
+      opacity: 1;
+    }
+    .askeladden-wrap.oops .sweat-drop {
+      opacity: 1;
+    }
+
+    .mouth-happy, .mouth-oops { display: none; }
+    .askeladden-wrap.happy .mouth-idle,
+    .askeladden-wrap.win .mouth-idle,
+    .askeladden-wrap.oops .mouth-idle { display: none; }
+    .askeladden-wrap.happy .mouth-happy,
+    .askeladden-wrap.win .mouth-happy { display: block; }
+    .askeladden-wrap.oops .mouth-oops { display: block; }
+
+    /* Quiz Card */
+    .quiz-card {
+      background: rgba(255, 250, 240, 0.96);
+      border-radius: 26px;
+      padding: 24px 24px 22px;
+      box-shadow: var(--card-shadow);
+      border: 3px solid #fff;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* Subtle Norwegian ribbon accent on top */
+    .quiz-card::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 7px;
+      background: linear-gradient(90deg, var(--red) 0 42%, #fff 42% 46%, var(--blue) 46% 54%, #fff 54% 58%, var(--red) 58% 100%);
+    }
+
+    .category-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      margin-top: 4px;
+    }
+
+    .category-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #eef3fb;
+      color: var(--blue);
+      font-size: 0.8rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 5px 11px;
+      border-radius: 999px;
+    }
+
+    .question-count {
+      font-size: 0.86rem;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    .question-text {
+      font-size: 1.32rem;
+      font-weight: 800;
+      line-height: 1.35;
+      color: var(--text);
+      margin-bottom: 18px;
+      min-height: 58px;
+    }
+
+    .options {
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .option-btn {
+      width: 100%;
+      text-align: left;
+      display: flex;
+      align-items: center;
+      gap: 13px;
+      padding: 14px 16px;
+      border-radius: 16px;
+      border: 2px solid #dfd7c7;
+      background: #ffffff;
+      color: var(--text);
+      font-size: 1.02rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.14s ease, border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .option-btn:hover:not(:disabled) {
+      transform: translateY(-2px);
+      border-color: var(--blue-light);
+      background: #f5f9ff;
+      box-shadow: 0 6px 16px rgba(0, 32, 91, 0.1);
+    }
+
+    .option-btn:active:not(:disabled) {
+      transform: translateY(0);
+    }
+
+    .option-btn:disabled {
+      cursor: default;
+    }
+
+    .option-letter {
+      width: 32px;
+      height: 32px;
+      border-radius: 10px;
+      background: #eef3fb;
+      color: var(--blue);
+      font-weight: 900;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      font-size: 0.95rem;
+    }
+
+    .option-btn.correct {
+      border-color: var(--green-ok);
+      background: var(--green-bg);
+      color: #154d2e;
+    }
+    .option-btn.correct .option-letter {
+      background: var(--green-ok);
+      color: #fff;
+    }
+
+    .option-btn.wrong {
+      border-color: var(--red);
+      background: var(--wrong-bg);
+      color: #7c0a20;
+    }
+    .option-btn.wrong .option-letter {
+      background: var(--red);
+      color: #fff;
+    }
+
+    .feedback-box {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      font-size: 0.94rem;
+      line-height: 1.4;
+      font-weight: 600;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .feedback-box.show {
+      display: flex;
+      animation: fadeUp 0.25s ease;
+    }
+
+    .feedback-box.ok {
+      background: var(--green-bg);
+      color: #154d2e;
+      border: 1.5px solid #9ad9b5;
+    }
+
+    .feedback-box.bad {
+      background: var(--wrong-bg);
+      color: #7c0a20;
+      border: 1.5px solid #f0b1bc;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .next-btn, .primary-btn {
+      background: linear-gradient(180deg, var(--blue-light), var(--blue));
+      color: #fff;
+      border: none;
+      border-radius: 12px;
+      padding: 10px 18px;
+      font-size: 0.96rem;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+      box-shadow: 0 5px 14px rgba(0, 32, 91, 0.25);
+      transition: transform 0.14s ease, filter 0.14s ease;
+    }
+
+    .next-btn:hover, .primary-btn:hover {
+      transform: translateY(-1px);
+      filter: brightness(1.08);
+    }
+
+    .primary-btn.celebrate {
+      background: linear-gradient(180deg, #34a064, #227546);
+      font-size: 1.05rem;
+      padding: 13px 26px;
+    }
+
+    /* Overlay screens inside quiz card (start / win / gameover) */
+    .screen {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      padding: 10px 4px 6px;
+      gap: 14px;
+    }
+
+    .screen.active {
+      display: flex;
+      animation: fadeUp 0.3s ease;
+    }
+
+    .screen h1, .screen h2 {
+      color: var(--blue);
+      font-weight: 900;
+      letter-spacing: -0.02em;
+    }
+
+    .screen h1 { font-size: 1.85rem; }
+    .screen h2 { font-size: 1.65rem; }
+
+    .screen p {
+      color: var(--muted);
+      font-size: 1rem;
+      line-height: 1.5;
+      max-width: 440px;
+    }
+
+    .rules-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      width: 100%;
+      margin: 4px 0;
+    }
+
+    .rule-tile {
+      background: #fff;
+      border: 1.5px solid #e6dfd0;
+      border-radius: 14px;
+      padding: 10px 8px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--blue);
+    }
+
+    .rule-tile span {
+      display: block;
+      font-size: 1.4rem;
+      margin-bottom: 4px;
+    }
+
+    .auto-restart-note {
+      font-size: 0.88rem;
+      color: var(--green-ok);
+      font-weight: 700;
+    }
+
+    .kbd-hint {
+      text-align: center;
+      font-size: 0.78rem;
+      color: rgba(255, 255, 255, 0.92);
+      text-shadow: 0 1px 4px rgba(0, 24, 64, 0.55);
+      font-weight: 600;
+    }
+
+    /* Confetti canvas */
+    #confetti {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="confetti"></canvas>
+
+  <!-- Norwegian Nature & Culture Background -->
+  <div class="scenery" aria-hidden="true">
+    <svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
+      <defs>
+        <linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#3c86cc" />
+          <stop offset="48%" stop-color="#8ec7eb" />
+          <stop offset="75%" stop-color="#fce2ba" />
+          <stop offset="100%" stop-color="#f7c894" />
+        </linearGradient>
+        <linearGradient id="fjordGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#2c6f9e" />
+          <stop offset="55%" stop-color="#1b4d77" />
+          <stop offset="100%" stop-color="#123456" />
+        </linearGradient>
+        <linearGradient id="auroraGrad" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#38ef7d" stop-opacity="0" />
+          <stop offset="35%" stop-color="#4ef2b8" stop-opacity="0.7" />
+          <stop offset="65%" stop-color="#6ee7ff" stop-opacity="0.65" />
+          <stop offset="100%" stop-color="#a855f7" stop-opacity="0" />
+        </linearGradient>
+        <linearGradient id="mountainFar" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#6c8bb0" />
+          <stop offset="100%" stop-color="#486485" />
+        </linearGradient>
+        <linearGradient id="mountainMid" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#4b6b88" />
+          <stop offset="100%" stop-color="#2a455e" />
+        </linearGradient>
+      </defs>
+
+      <!-- Sky -->
+      <rect width="1440" height="620" fill="url(#skyGrad)" />
+
+      <!-- Subtle Northern Lights glow (appears on streaks) -->
+      <path class="aurora" d="M-40 160 Q 320 40 680 150 T 1480 95 L 1480 250 Q 1080 180 720 260 T -40 280 Z" fill="url(#auroraGrad)" />
+
+      <!-- Warm Nordic Sun -->
+      <circle cx="1160" cy="170" r="56" fill="#fff4c4" opacity="0.9" />
+      <circle cx="1160" cy="170" r="88" fill="#ffe699" opacity="0.28" />
+
+      <!-- Drifting Clouds -->
+      <g class="cloud" opacity="0.82">
+        <ellipse cx="140" cy="130" rx="58" ry="22" fill="#fff" />
+        <ellipse cx="180" cy="122" rx="44" ry="20" fill="#fff" />
+        <ellipse cx="105" cy="134" rx="34" ry="15" fill="#fff" />
+      </g>
+      <g class="cloud-slow" opacity="0.68" style="animation-delay: -24s;">
+        <ellipse cx="420" cy="200" rx="66" ry="22" fill="#fff" />
+        <ellipse cx="468" cy="190" rx="46" ry="19" fill="#fff" />
+      </g>
+
+      <!-- Far Snow-Capped Mountains -->
+      <polygon points="-40,560 190,265 410,560" fill="url(#mountainFar)" />
+      <polygon points="190,265 135,342 172,330 198,354 224,328 248,342" fill="#f5f9ff" opacity="0.92" />
+
+      <polygon points="260,560 560,210 860,560" fill="url(#mountainFar)" />
+      <polygon points="560,210 492,300 534,284 568,314 602,286 635,302" fill="#f5f9ff" opacity="0.95" />
+
+      <polygon points="730,560 1050,240 1370,560" fill="url(#mountainFar)" />
+      <polygon points="1050,240 990,318 1030,305 1062,332 1096,304 1120,318" fill="#f5f9ff" opacity="0.9" />
+
+      <!-- Mid Mountains & Steep Fjord Walls -->
+      <polygon points="-60,600 120,360 360,600" fill="url(#mountainMid)" />
+      <polygon points="880,600 1240,320 1520,600" fill="url(#mountainMid)" />
+      <polygon points="1240,320 1192,374 1230,364 1260,384 1295,368" fill="#eef5ff" opacity="0.88" />
+
+      <!-- Fjord Water -->
+      <rect x="0" y="555" width="1440" height="345" fill="url(#fjordGrad)" />
+
+      <!-- Water Reflections -->
+      <g class="water-shimmer" stroke="#a9dcff" stroke-width="3" stroke-linecap="round">
+        <line x1="220" y1="615" x2="360" y2="615" />
+        <line x1="560" y1="645" x2="770" y2="645" />
+        <line x1="940" y1="620" x2="1120" y2="620" />
+        <line x1="420" y1="705" x2="580" y2="705" />
+        <line x1="820" y1="730" x2="1040" y2="730" />
+      </g>
+
+      <!-- Little Viking-style / Wooden Rowboat on the Fjord -->
+      <g transform="translate(690, 608)">
+        <path d="M-26,0 Q0,14 26,0 L20,8 Q0,16 -20,8 Z" fill="#6b3e26" />
+        <line x1="0" y1="2" x2="0" y2="-22" stroke="#522e1b" stroke-width="2.5" />
+        <path d="M0,-20 L16,-8 L0,-5 Z" fill="#fffaf0" />
+        <path d="M0,-14 L12,-8 L0,-6 Z" fill="#ba0c2f" opacity="0.85" />
+      </g>
+
+      <!-- Left Green Hillside with Spruce Trees -->
+      <path d="M-40,680 Q 170,565 420,675 L 420,920 L -40,920 Z" fill="#2d6a4f" />
+      <path d="M-40,745 Q 150,665 360,765 L 360,920 L -40,920 Z" fill="#1e4d3a" />
+
+      <!-- Right Hillside with Traditional Red Norwegian Stabbur -->
+      <path d="M1000,685 Q 1240,565 1480,665 L 1480,920 L 1000,920 Z" fill="#2d6a4f" />
+      <path d="M1080,750 Q 1290,675 1480,745 L 1480,920 L 1080,920 Z" fill="#1e4d3a" />
+
+      <!-- Traditional Red Stabbur (Norwegian cultural storehouse with turf roof) -->
+      <g transform="translate(1195, 558)">
+        <!-- Pillars -->
+        <rect x="16" y="76" width="10" height="20" fill="#4a2c1a" />
+        <rect x="74" y="76" width="10" height="20" fill="#4a2c1a" />
+        <!-- Lower body -->
+        <rect x="12" y="42" width="76" height="38" rx="2" fill="#9c1f24" stroke="#631115" stroke-width="2" />
+        <!-- Upper overhang -->
+        <rect x="4" y="18" width="92" height="28" rx="2" fill="#b3242a" stroke="#631115" stroke-width="2" />
+        <!-- White-trimmed door & little window -->
+        <rect x="42" y="48" width="16" height="30" fill="#522b18" stroke="#fff7eb" stroke-width="2" />
+        <rect x="42" y="25" width="16" height="12" fill="#ffd97d" stroke="#fff7eb" stroke-width="2" />
+        <!-- Grass / Turf Roof -->
+        <polygon points="-6,22 50,-14 106,22" fill="#3a7d44" stroke="#25542d" stroke-width="3" />
+        <!-- Little wildflowers on turf roof -->
+        <circle cx="34" cy="4" r="2.5" fill="#ffd95c" />
+        <circle cx="62" cy="8" r="2.5" fill="#fff" />
+        <circle cx="50" cy="-2" r="2.5" fill="#ffd95c" />
+      </g>
+
+      <!-- Pine / Spruce Trees Left -->
+      <g fill="#183f30">
+        <polygon points="75,695 102,605 129,695" />
+        <polygon points="82,650 102,580 122,650" />
+        <polygon points="135,710 158,630 181,710" />
+        <polygon points="141,668 158,608 175,668" />
+        <polygon points="20,730 48,628 76,730" />
+      </g>
+
+      <!-- Pine / Spruce Trees Right -->
+      <g fill="#183f30">
+        <polygon points="1315,690 1342,598 1369,690" />
+        <polygon points="1322,645 1342,575 1362,645" />
+        <polygon points="1115,720 1138,645 1161,720" />
+      </g>
+    </svg>
+  </div>
+
+  <!-- Game Shell -->
+  <main class="game-shell">
+    <!-- Top HUD -->
+    <header class="hud">
+      <div class="hud-brand">
+        <svg class="flag-pill" viewBox="0 0 22 16" aria-label="Norsk flagg">
+          <rect width="22" height="16" fill="#ba0c2f" />
+          <rect x="6" y="0" width="4" height="16" fill="#fff" />
+          <rect x="0" y="6" width="22" height="4" fill="#fff" />
+          <rect x="7" y="0" width="2" height="16" fill="#00205b" />
+          <rect x="0" y="7" width="22" height="2" fill="#00205b" />
+        </svg>
+        <span class="hud-title">Askeladdens Norgesquiz</span>
+      </div>
+
+      <div class="hud-stats">
+        <div class="stat-badge" title="Antall runder fullført">
+          🏆 <span id="rounds-won">0</span> runder
+        </div>
+        <div class="stat-badge" title="Spørsmål klart i denne runden">
+          ⭐ <span id="score-display">0</span> / 10
+        </div>
+        <div class="lives" aria-label="Liv igjen" id="lives-display">
+          <span class="heart" data-life="1">❤️</span>
+          <span class="heart" data-life="2">❤️</span>
+          <span class="heart" data-life="3">❤️</span>
+        </div>
+        <button class="sound-btn" id="sound-toggle" title="Slå lyd av/på" aria-label="Slå lyd av eller på">🔊</button>
+      </div>
+    </header>
+
+    <!-- 10-question Progress Trail -->
+    <section class="trail-card" aria-label="Fremgang mot 10 riktige">
+      <div class="trail-header">
+        <span>Veien mot kongsgården (klar 10 spørsmål!)</span>
+        <span id="trail-label">0 av 10 klart</span>
+      </div>
+      <div class="trail-steps" id="trail-steps"></div>
+    </section>
+
+    <!-- Main Stage: Cute Askeladden + Quiz Card -->
+    <section class="stage">
+      <aside class="hero-panel">
+        <div class="speech-bubble" id="speech-bubble">
+          Hei! Klar for Norgesquiz? Jeg fant, jeg fant!
+        </div>
+
+        <div class="askeladden-wrap" id="askeladden">
+          <!-- Cute Custom SVG Askeladden -->
+          <svg class="askeladden-svg" viewBox="0 0 200 220" aria-label="Liten søt Askeladden">
+            <!-- Ground shadow -->
+            <ellipse cx="100" cy="204" rx="52" ry="11" fill="rgba(0, 28, 66, 0.22)" />
+
+            <g class="askeladden-body">
+              <!-- Happy Sparkles -->
+              <g class="sparkles" fill="#ffd54f">
+                <path d="M26 52 L30 62 L40 66 L30 70 L26 80 L22 70 L12 66 L22 62 Z" />
+                <path d="M170 42 L173 50 L181 53 L173 56 L170 64 L167 56 L159 53 L167 50 Z" />
+                <circle cx="164" cy="96" r="4" />
+                <circle cx="34" cy="104" r="3.5" />
+              </g>
+
+              <!-- Backpack / Skreppe peeking behind -->
+              <rect x="46" y="114" width="32" height="46" rx="12" fill="#8b5a2b" stroke="#5c3a1b" stroke-width="3" transform="rotate(-10 62 137)" />
+              <path d="M47 126 Q62 132 76 123" fill="none" stroke="#d9a066" stroke-width="3" />
+
+              <!-- Boots -->
+              <ellipse cx="82" cy="193" rx="15" ry="9" fill="#4f311c" />
+              <ellipse cx="118" cy="193" rx="15" ry="9" fill="#4f311c" />
+
+              <!-- Legs / Wool socks -->
+              <rect x="74" y="166" width="16" height="24" rx="6" fill="#2c3e50" />
+              <rect x="110" y="166" width="16" height="24" rx="6" fill="#2c3e50" />
+              <rect x="74" y="177" width="16" height="7" fill="#efe6d5" />
+              <rect x="110" y="177" width="16" height="7" fill="#efe6d5" />
+
+              <!-- Torso: Traditional Norwegian sweater (Lusekofte) + brown vest -->
+              <rect x="64" y="110" width="72" height="62" rx="22" fill="#f7f1e3" stroke="#d9cfb8" stroke-width="2.5" />
+              <!-- Nordic knit pattern across chest -->
+              <path d="M68 124 L76 118 L84 124 L92 118 L100 124 L108 118 L116 124 L124 118 L132 124" fill="none" stroke="#00205b" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
+              <circle cx="80" cy="134" r="2.2" fill="#ba0c2f" />
+              <circle cx="100" cy="134" r="2.2" fill="#ba0c2f" />
+              <circle cx="120" cy="134" r="2.2" fill="#ba0c2f" />
+
+              <!-- Cute vest lapels -->
+              <path d="M66 118 Q64 148 72 168 L88 168 L84 116 Z" fill="#6b4423" />
+              <path d="M134 118 Q136 148 128 168 L112 168 L116 116 Z" fill="#6b4423" />
+              <!-- Brass buttons -->
+              <circle cx="84" cy="142" r="3" fill="#f5b82e" />
+              <circle cx="84" cy="155" r="3" fill="#f5b82e" />
+              <circle cx="116" cy="142" r="3" fill="#f5b82e" />
+              <circle cx="116" cy="155" r="3" fill="#f5b82e" />
+
+              <!-- Belt -->
+              <rect x="65" y="158" width="70" height="8" rx="3" fill="#4f311c" />
+              <rect x="94" y="157" width="12" height="10" rx="2" fill="#f5b82e" />
+
+              <!-- Arms -->
+              <path d="M68 124 Q48 136 52 154" fill="none" stroke="#f7f1e3" stroke-width="14" stroke-linecap="round" />
+              <circle cx="52" cy="155" r="7.5" fill="#ffd6b3" />
+              <path d="M132 124 Q154 128 158 112" fill="none" stroke="#f7f1e3" stroke-width="14" stroke-linecap="round" />
+              <circle cx="158" cy="111" r="7.5" fill="#ffd6b3" />
+
+              <!-- Little walking stick in right hand -->
+              <line x1="162" y1="96" x2="152" y2="200" stroke="#7c4d27" stroke-width="5" stroke-linecap="round" />
+
+              <!-- Head -->
+              <circle cx="100" cy="78" r="39" fill="#ffd6b3" stroke="#e8b48c" stroke-width="2" />
+
+              <!-- Ears -->
+              <circle cx="61" cy="80" r="8" fill="#ffd6b3" />
+              <circle cx="139" cy="80" r="8" fill="#ffd6b3" />
+
+              <!-- Messy golden-brown hair tufts -->
+              <path d="M68 58 Q74 44 88 52 Q98 40 112 51 Q124 44 132 60 Q114 55 100 57 Q84 55 68 58 Z" fill="#c98a3d" />
+              <path d="M63 72 Q60 60 69 57" fill="none" stroke="#c98a3d" stroke-width="6" stroke-linecap="round" />
+              <path d="M137 72 Q140 60 131 57" fill="none" stroke="#c98a3d" stroke-width="6" stroke-linecap="round" />
+
+              <!-- Cute Red Traditional Cap (Topplue) -->
+              <path d="M60 62 Q68 20 112 20 Q138 20 144 48 Q120 40 100 42 Q80 44 60 62 Z" fill="#ba0c2f" stroke="#8f0823" stroke-width="2.5" />
+              <!-- Floppy tip & white pom-pom -->
+              <path d="M126 24 Q152 24 156 46 Q142 46 134 38 Z" fill="#ba0c2f" />
+              <circle cx="156" cy="48" r="8.5" fill="#fffaf0" stroke="#e0d6c3" stroke-width="1.5" />
+              <!-- Knitted cap brim -->
+              <path d="M58 63 Q100 48 142 63" fill="none" stroke="#fffaf0" stroke-width="8" stroke-linecap="round" />
+
+              <!-- Little Golden Crown (shown on 10/10 win!) -->
+              <g class="crown" transform="translate(80, 4)">
+                <polygon points="4,24 8,6 20,16 32,6 36,24" fill="#ffd54f" stroke="#c98a10" stroke-width="2" />
+                <circle cx="8" cy="6" r="2.5" fill="#ba0c2f" />
+                <circle cx="20" cy="14" r="2.5" fill="#00205b" />
+                <circle cx="32" cy="6" r="2.5" fill="#ba0c2f" />
+              </g>
+
+              <!-- Rosy cheeks -->
+              <ellipse cx="77" cy="91" rx="7.5" ry="4.5" fill="#ff9494" opacity="0.55" />
+              <ellipse cx="123" cy="91" rx="7.5" ry="4.5" fill="#ff9494" opacity="0.55" />
+
+              <!-- Eyes -->
+              <g class="eye-lid">
+                <circle cx="85" cy="79" r="5.5" fill="#1c2434" />
+                <circle cx="87" cy="77" r="2" fill="#fff" />
+                <circle cx="115" cy="79" r="5.5" fill="#1c2434" />
+                <circle cx="117" cy="77" r="2" fill="#fff" />
+              </g>
+
+              <!-- Little cute nose -->
+              <circle cx="100" cy="86" r="3" fill="#f0b284" />
+
+              <!-- Expressions -->
+              <path class="mouth-idle" d="M90 95 Q100 104 110 95" fill="none" stroke="#7c3e26" stroke-width="3" stroke-linecap="round" />
+              <path class="mouth-happy" d="M88 93 Q100 109 112 93 Z" fill="#c94a4a" stroke="#7c3e26" stroke-width="2.5" stroke-linejoin="round" />
+              <circle class="mouth-oops" cx="100" cy="99" r="5.5" fill="#7c3e26" />
+
+              <!-- Sweat drop on wrong answer -->
+              <path class="sweat-drop" d="M134 62 Q139 70 134 74 Q129 70 134 62 Z" fill="#63c5ff" stroke="#2d8bc7" stroke-width="1.2" />
+            </g>
+          </svg>
+        </div>
+      </aside>
+
+      <!-- Quiz Card -->
+      <section class="quiz-card">
+        <!-- Start Screen -->
+        <div class="screen active" id="screen-start">
+          <h1>Velkommen til Norgesquizen!</h1>
+          <p>
+            Hjelp lille Askeladden på ferden gjennom Norge! Svar riktig på spørsmål om norsk natur, kultur, eventyr og historie.
+          </p>
+          <div class="rules-grid">
+            <div class="rule-tile"><span>🎯</span>Klar 10 spørsmål</div>
+            <div class="rule-tile"><span>3️⃣</span>3 svaralternativer</div>
+            <div class="rule-tile"><span>❤️❤️❤️</span>3 liv per runde</div>
+          </div>
+          <button class="primary-btn celebrate" id="start-btn">Start spillet!</button>
+        </div>
+
+        <!-- Question Screen -->
+        <div id="screen-play" style="display: none;">
+          <div class="category-row">
+            <span class="category-tag" id="category-tag">🏔️ Norsk natur</span>
+            <span class="question-count" id="question-count">Spørsmål 1</span>
+          </div>
+          <h2 class="question-text" id="question-text">...</h2>
+          <div class="options" id="options-container"></div>
+          <div class="feedback-box" id="feedback-box">
+            <span id="feedback-text"></span>
+            <button class="next-btn" id="next-btn">Neste →</button>
+          </div>
+        </div>
+
+        <!-- Win Screen (10 cleared -> restarts!) -->
+        <div class="screen" id="screen-win">
+          <h2>👑 Hurra! Du klarte 10 spørsmål!</h2>
+          <p id="win-summary">
+            Fantastisk jobba! Askeladden vant halve kongeriket!
+          </p>
+          <div class="auto-restart-note" id="auto-restart-note">
+            Starter ny runde om 5 sekunder...
+          </div>
+          <button class="primary-btn celebrate" id="play-again-win-btn">Start ny runde nå!</button>
+        </div>
+
+        <!-- Game Over Screen (0 lives left) -->
+        <div class="screen" id="screen-gameover">
+          <h2>Uffda! Alle 3 liv er brukt opp</h2>
+          <p id="gameover-summary">
+            Du klarte 0 av 10 spørsmål denne gangen. Askeladden gir aldri opp — prøv en runde til!
+          </p>
+          <button class="primary-btn" id="play-again-lose-btn">Prøv på nytt!</button>
+        </div>
+      </section>
+    </section>
+
+    <div class="kbd-hint">Tips: Du kan også bruke tastene 1, 2 og 3 for å svare, og Enter for neste spørsmål.</div>
+  </main>
+
+  <script>
+    // 45 curated Norwegian trivia questions with 3 choices each
+    const QUESTIONS = [
+      { cat: "🏔️ Norsk natur", q: "Hva heter Norges høyeste fjell?", options: ["Galdhøpiggen", "Glittertind", "Snøhetta"], answer: 0, fact: "Galdhøpiggen i Jotunheimen er 2 469 meter over havet!" },
+      { cat: "🧀 Norsk oppfinnsomhet", q: "Hvem oppfant ostehøvelen i 1925?", options: ["Thor Bjørklund", "Johan Vaaler", "Fridtjof Nansen"], answer: 0, fact: "Snekkeren Thor Bjørklund fra Lillehammer fikk ideen fra en vanlig høvel." },
+      { cat: "🌊 Norsk geografi", q: "Hva heter Norges lengste og dypeste fjord?", options: ["Hardangerfjorden", "Sognefjorden", "Geirangerfjorden"], answer: 1, fact: "Sognefjorden er over 200 km lang og over 1 300 meter dyp." },
+      { cat: "🇳🇴 Tradisjon", q: "Hvilken dato feirer vi Norges grunnlovsdag?", options: ["1. mai", "17. mai", "7. juni"], answer: 1, fact: "Grunnloven ble undertegnet på Eidsvoll 17. mai 1814." },
+      { cat: "🎨 Norsk kultur", q: "Hvem malte det verdenskjente maleriet «Skrik»?", options: ["Theodor Kittelsen", "Harald Sohlberg", "Edvard Munch"], answer: 2, fact: "Edvard Munch malte den første versjonen av «Skrik» i 1893." },
+      { cat: "📖 Eventyr", q: "Hva heter de to brødrene til Askeladden i folkeeventyrene?", options: ["Per og Pål", "Ola og Kari", "Espen og Knut"], answer: 0, fact: "Per og Pål prøver alltid først, men det er Askeladden som klarer det!" },
+      { cat: "❄️ Norske byer", q: "Hvilken norsk by kalles ofte «Nordens Paris»?", options: ["Bergen", "Tromsø", "Trondheim"], answer: 1, fact: "Tromsø fikk kallenavnet på 1800-tallet for sin livlige kultur og mote." },
+      { cat: "🧭 Historie", q: "Hvem ledet ekspedisjonen som nådde Sydpolen først i 1911?", options: ["Roald Amundsen", "Thor Heyerdahl", "Fridtjof Nansen"], answer: 0, fact: "Roald Amundsen og laget hans nådde Sydpolen 14. desember 1911." },
+      { cat: "🦌 Dyreliv", q: "Hvilket dyr kalles ofte «skogens konge» i Norge?", options: ["Bjørn", "Reinsdyr", "Elg"], answer: 2, fact: "Elgen er det største hjortedyret i verden og trives godt i norske skoger." },
+      { cat: "🍲 Norsk mat", q: "Hvilken tradisjonsrett er kåret til Norges nasjonalrett?", options: ["Fårikål", "Pinnekjøtt", "Kjøttkaker"], answer: 0, fact: "Fårikål med lammekjøtt, hodekål og hel pepper har til og med sin egen dag i september!" },
+      { cat: "💧 Norsk geografi", q: "Hva heter Norges største innsjø?", options: ["Femunden", "Mjøsa", "Tyrifjorden"], answer: 1, fact: "Mjøsa ligger på Østlandet, og hjuldamperen Skibladner seiler der om sommeren." },
+      { cat: "🎵 Norsk kultur", q: "Hvilken norsk komponist skrev «I Dovregubbens hall»?", options: ["Edvard Grieg", "Ole Bull", "Rikard Nordraak"], answer: 0, fact: "Edvard Grieg komponerte musikken til Henrik Ibsens skuespill Peer Gynt." },
+      { cat: "🇳🇴 Nasjonalsang", q: "Hva heter Norges nasjonalsang?", options: ["Norge i rødt, hvitt og blått", "Ja, vi elsker dette landet", "Mellom bakkar og berg"], answer: 1, fact: "Teksten ble skrevet av Bjørnstjerne Bjørnson og melodien av Rikard Nordraak." },
+      { cat: "🏘️ Norske byer", q: "I hvilken by finner du den berømte Bryggen med fargerike trehus?", options: ["Bergen", "Stavanger", "Ålesund"], answer: 0, fact: "Bryggen i Bergen står på UNESCOs verdensarvliste." },
+      { cat: "🏔️ Norsk natur", q: "Hva heter det flate fjellplatået 604 meter rett over Lysefjorden?", options: ["Trolltunga", "Preikestolen", "Kjeragbolten"], answer: 1, fact: "Preikestolen i Rogaland er et av Norges mest besøkte turmål." },
+      { cat: "📖 Eventyr", q: "Hvem samlet inn og ga ut «Norske folkeeventyr»?", options: ["Asbjørnsen og Moe", "Ibsen og Bjørnson", "Snorre Sturlason"], answer: 0, fact: "Peter Christen Asbjørnsen og Jørgen Moe reiste rundt i Norge for å skrive ned eventyrene." },
+      { cat: "🍫 Turtradisjon", q: "Hvilken sjokolade er kjent som Norges klassiske tursjokolade?", options: ["Stratos", "Kvikk Lunsj", "Firkløver"], answer: 1, fact: "Kvikk Lunsj har vært med nordmenn på ski- og fjellturer siden 1937!" },
+      { cat: "⛪ Norske byer", q: "I hvilken norsk by ligger Nidarosdomen?", options: ["Oslo", "Stavanger", "Trondheim"], answer: 2, fact: "Nidarosdomen er verdens nordligste middelalderkatedral." },
+      { cat: "🦬 Dyreliv", q: "Hvilket stort istidsdyr kan man se vilt på Dovrefjell?", options: ["Moskus", "Jerv", "Gaupe"], answer: 0, fact: "Moskusfe ble satt ut på Dovrefjell fra Grønland på 1900-tallet." },
+      { cat: "🌊 Norsk geografi", q: "Hva heter Norges lengste elv?", options: ["Drammenselva", "Glomma", "Namsen"], answer: 1, fact: "Glomma er over 600 km lang og renner fra Trøndelag til Fredrikstad." },
+      { cat: "🧀 Norsk mat", q: "Hva er brunost hovedsakelig laget av?", options: ["Karamellisert smør", "Myse fra melk", "Lagret gulost"], answer: 1, fact: "Myse kokes inn i mange timer til melkesukkeret karamelliseres og blir brunt og søtt." },
+      { cat: "📎 Norsk oppfinnsomhet", q: "Hvilken nordmann er kjent for å ha tatt patent på en tidlig binders?", options: ["Johan Vaaler", "Kristian Birkeland", "Sam Eyde"], answer: 0, fact: "Bindersen ble også et viktig symbol på samhold i Norge under andre verdenskrig." },
+      { cat: "🌌 Norsk natur", q: "Hva kalles det fargerike lyset som danser på nattehimmelen i Nord-Norge?", options: ["Midnattssol", "Nordlys", "Stjerneskudd"], answer: 1, fact: "Nordlys (Aurora borealis) oppstår når solvind treffer jordens atmosfære." },
+      { cat: "🎭 Norsk kultur", q: "Hvem skrev det berømte skuespillet «Peer Gynt»?", options: ["Knut Hamsun", "Henrik Ibsen", "Bjørnstjerne Bjørnson"], answer: 1, fact: "Henrik Ibsen er en av verdens mest spilte dramatikere gjennom tidene." },
+      { cat: "🧭 Norsk geografi", q: "Hva heter det kjente klippeplatået lengst nord i Finnmark på Magerøya?", options: ["Lindesnes", "Nordkapp", "Stad"], answer: 1, fact: "På Nordkapp står den kjente globusen med utsikt rett ut mot Barentshavet." },
+      { cat: "⛷️ Norsk sport", q: "Hva heter den berømte hoppbakken i Oslo?", options: ["Lysgårdsbakken", "Granåsen", "Holmenkollen"], answer: 2, fact: "Holmenkollen har vært arena for skirenn helt siden 1892!" },
+      { cat: "📜 Historie", q: "Hvilket år fikk Norge sin egen grunnlov på Eidsvoll?", options: ["1814", "1905", "1945"], answer: 0, fact: "Norges grunnlov fra 1814 er den nest eldste grunnloven i verden som fortsatt er i bruk." },
+      { cat: "🏝️ Norsk natur", q: "Hvilken øygruppe i Nordland er verdenskjent for spisse fjell og røde rorbuer?", options: ["Svalbard", "Lofoten", "Vesterålen"], answer: 1, fact: "Lofoten er også berømt for det store vinterfisket etter skrei." },
+      { cat: "🐦 Dyreliv", q: "Hvilken sjøfugl langs norskekysten er kjent for sitt fargerike nebb?", options: ["Lundefugl", "Havørn", "Teist"], answer: 0, fact: "Lundefuglen kalles ofte «havets papegøye» på grunn av nebbet sitt." },
+      { cat: "🗼 Norsk geografi", q: "Hva heter Norges sørligste fastlandspunkt, kjent for sitt fyr?", options: ["Verdens Ende", "Lista", "Lindesnes"], answer: 2, fact: "Lindesnes fyr ble tent allerede i 1656 og er Norges eldste fyrstasjon." },
+      { cat: "🎒 Eventyr", q: "Hva roper Askeladden når han plukker opp rare ting langs veien?", options: ["«Jeg fant, jeg fant!»", "«Kom an, troll!»", "«Hipp hurra!»"], answer: 0, fact: "«Hva fant du nå da?» spør brødrene — og tingene kommer alltid godt med til slutt!" },
+      { cat: "👗 Tradisjon", q: "Hva heter den tradisjonelle norske festdrakten med broderier og sølv?", options: ["Kofte", "Bunad", "Vadmel"], answer: 1, fact: "Det finnes flere hundre ulike bunader fra forskjellige steder i Norge." },
+      { cat: "📜 Historie", q: "Hvilket år ble unionen mellom Norge og Sverige oppløst?", options: ["1814", "1905", "1918"], answer: 1, fact: "I 1905 ble Norge helt selvstendig og valgte Haakon VII som konge." },
+      { cat: "🏠 Norsk kultur", q: "Hva kalles det gamle norske tømmerhuset på stolper som lagret mat?", options: ["Naust", "Rorbu", "Stabbur"], answer: 2, fact: "Stolpene med flate krager hindret mus og rotter i å klatre opp til maten!" },
+      { cat: "🎨 Eventyr", q: "Hvilken norsk tegner er berømt for sine tegninger av troll og nøkken?", options: ["Theodor Kittelsen", "Edvard Munch", "Christian Krohg"], answer: 0, fact: "Theodor Kittelsen ga oss bildene de fleste nordmenn ser for seg når de tenker på troll." },
+      { cat: "🐻‍❄️ Norsk geografi", q: "Hvilken arktisk øygruppe har Longyearbyen og mange isbjørner?", options: ["Jan Mayen", "Svalbard", "Lofoten"], answer: 1, fact: "På Svalbard ligger også det globale frøhvelvet som tar vare på verdens matplanter." },
+      { cat: "🛣️ Norsk natur", q: "Hva heter den berømte fjellveien i Møre og Romsdal med 11 hårnålssvinger?", options: ["Trollstigen", "Atlanterhavsveien", "Aurlandsveien"], answer: 0, fact: "Trollstigen åpnet i 1936 og slynger seg opp langs bratte fjellvegger og fosser." },
+      { cat: "🇳🇴 Flagget", q: "Hvilken farge har korset innerst i det norske flagget?", options: ["Gult", "Blått", "Hvitt"], answer: 1, fact: "Det norske flagget er rødt med et blått kors kantet med hvitt." },
+      { cat: "🥣 Norsk mat", q: "Hva serveres ofte på lørdager og til jul med sukker, kanel og smørøye?", options: ["Risengrynsgrøt", "Havregrøt", "Byggrynsgrøt"], answer: 0, fact: "Til jul gjemmer mange en mandel i grøten — den som finner den vinner en marsipangris!" },
+      { cat: "⛵ Historie", q: "Hva het balsaflåten Thor Heyerdahl seilte over Stillehavet med i 1947?", options: ["Fram", "Kon-Tiki", "Gjøa"], answer: 1, fact: "Kon-Tiki seilte over 8 000 kilometer fra Peru til Polynesia på 101 dager." },
+      { cat: "☀️ Norsk natur", q: "Hva kalles det når solen ikke går ned om sommeren i Nord-Norge?", options: ["Polarnatt", "Midnattssol", "Solformørkelse"], answer: 1, fact: "Nord for polarsirkelen kan man oppleve dagslys døgnet rundt om sommeren." },
+      { cat: "🏛️ Norske byer", q: "Hvilken norsk by er kjent for sin jugendstil-arkitektur etter brannen i 1904?", options: ["Ålesund", "Kristiansand", "Drammen"], answer: 0, fact: "Hele sentrum av Ålesund ble gjenoppbygget i vakker jugendstil med tårn og spir." },
+      { cat: "👑 Historie", q: "Hvem regnes som Norges første konge som samlet riket?", options: ["Harald Hårfagre", "Olav den hellige", "Haakon VII"], answer: 0, fact: "Ifølge sagaene samlet Harald Hårfagre Norge etter slaget i Hafrsfjord." },
+      { cat: "🎿 Norsk sport", q: "Hvilken vinteridrett har Norge vunnet flest OL-medaljer i gjennom tidene?", options: ["Alpint", "Langrenn", "Skøyter"], answer: 1, fact: "Nordmenn sier jo spøkefullt at vi er født med ski på beina!" },
+      { cat: "🍓 Norsk mat", q: "Hva heter det tradisjonelle, flate bakverket som ofte smøres med smør, sukker og kanel?", options: ["Lefse", "Krumkake", "Bolle"], answer: 0, fact: "Lefse finnes i mange regionale varianter over hele landet, fra tjukklefse til potetlefse." }
+    ];
+
+    const GOAL = 10;
+    const MAX_LIVES = 3;
+
+    // Game state
+    let deck = [];
+    let currentQ = null;
+    let cleared = 0;
+    let lives = MAX_LIVES;
+    let askedCount = 0;
+    let streak = 0;
+    let roundsWon = 0;
+    let answered = false;
+    let soundOn = true;
+    let autoRestartTimer = null;
+
+    // DOM elements
+    const scoreDisplay = document.getElementById("score-display");
+    const roundsWonDisplay = document.getElementById("rounds-won");
+    const livesDisplay = document.getElementById("lives-display");
+    const trailSteps = document.getElementById("trail-steps");
+    const trailLabel = document.getElementById("trail-label");
+    const speechBubble = document.getElementById("speech-bubble");
+    const askeladden = document.getElementById("askeladden");
+    const soundToggle = document.getElementById("sound-toggle");
+
+    const screenStart = document.getElementById("screen-start");
+    const screenPlay = document.getElementById("screen-play");
+    const screenWin = document.getElementById("screen-win");
+    const screenGameover = document.getElementById("screen-gameover");
+
+    const categoryTag = document.getElementById("category-tag");
+    const questionCountEl = document.getElementById("question-count");
+    const questionText = document.getElementById("question-text");
+    const optionsContainer = document.getElementById("options-container");
+    const feedbackBox = document.getElementById("feedback-box");
+    const feedbackText = document.getElementById("feedback-text");
+    const nextBtn = document.getElementById("next-btn");
+    const autoRestartNote = document.getElementById("auto-restart-note");
+    const winSummary = document.getElementById("win-summary");
+    const gameoverSummary = document.getElementById("gameover-summary");
+
+    // Web Audio API gentle sound effects
+    let audioCtx = null;
+    function getAudio() {
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) audioCtx = new Ctx();
+      }
+      return audioCtx;
+    }
+
+    function playTone(freqs, duration = 0.14, type = "sine", gainVal = 0.12) {
+      if (!soundOn) return;
+      const ctx = getAudio();
+      if (!ctx) return;
+      if (ctx.state === "suspended") ctx.resume();
+      const now = ctx.currentTime;
+      freqs.forEach((f, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(f, now + idx * 0.09);
+        gain.gain.setValueAtTime(gainVal, now + idx * 0.09);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.09 + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + idx * 0.09);
+        osc.stop(now + idx * 0.09 + duration);
+      });
+    }
+
+    const sfxCorrect = () => playTone([523.25, 659.25, 783.99], 0.16, "triangle", 0.14);
+    const sfxWrong = () => playTone([260, 195], 0.2, "sawtooth", 0.07);
+    const sfxWin = () => playTone([523.25, 659.25, 783.99, 1046.5], 0.24, "triangle", 0.15);
+
+    soundToggle.addEventListener("click", () => {
+      soundOn = !soundOn;
+      soundToggle.textContent = soundOn ? "🔊" : "🔇";
+    });
+
+    // Build 10 stepping stones
+    function initTrail() {
+      trailSteps.innerHTML = "";
+      for (let i = 0; i < GOAL; i++) {
+        const dot = document.createElement("div");
+        dot.className = "step-dot";
+        trailSteps.appendChild(dot);
+      }
+    }
+
+    function updateHUD() {
+      scoreDisplay.textContent = cleared;
+      roundsWonDisplay.textContent = roundsWon;
+      trailLabel.textContent = `${cleared} av ${GOAL} klart`;
+
+      const hearts = livesDisplay.querySelectorAll(".heart");
+      hearts.forEach((h, idx) => {
+        h.classList.toggle("lost", idx >= lives);
+      });
+
+      const dots = trailSteps.querySelectorAll(".step-dot");
+      dots.forEach((d, idx) => {
+        d.classList.toggle("done", idx < cleared);
+        d.classList.toggle("current", idx === cleared && cleared < GOAL && screenPlay.style.display !== "none");
+      });
+
+      document.body.classList.toggle("high-streak", streak >= 3);
+    }
+
+    function setHeroMood(mood, text) {
+      askeladden.classList.remove("happy", "oops", "win");
+      if (mood && mood !== "idle") {
+        // Force reflow so animation replays cleanly
+        void askeladden.offsetWidth;
+        askeladden.classList.add(mood);
+      }
+      if (text) speechBubble.textContent = text;
+    }
+
+    function shuffle(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function drawQuestion() {
+      if (deck.length === 0) {
+        deck = shuffle(QUESTIONS);
+      }
+      const raw = deck.pop();
+      // Shuffle option order while keeping track of the correct answer
+      const indexed = raw.options.map((text, idx) => ({ text, isCorrect: idx === raw.answer }));
+      const mixed = shuffle(indexed);
+      return {
+        cat: raw.cat,
+        q: raw.q,
+        fact: raw.fact,
+        options: mixed.map((o) => o.text),
+        answer: mixed.findIndex((o) => o.isCorrect)
+      };
+    }
+
+    function showScreen(name) {
+      screenStart.classList.toggle("active", name === "start");
+      screenWin.classList.toggle("active", name === "win");
+      screenGameover.classList.toggle("active", name === "gameover");
+      screenPlay.style.display = name === "play" ? "block" : "none";
+    }
+
+    function startRound() {
+      clearInterval(autoRestartTimer);
+      stopConfetti();
+      cleared = 0;
+      lives = MAX_LIVES;
+      askedCount = 0;
+      streak = 0;
+      answered = false;
+      showScreen("play");
+      setHeroMood("idle", roundsWon > 0 ? "Ny runde! Nå kjører vi på igjen!" : "La oss se hva du kan om Norge!");
+      nextQuestion();
+    }
+
+    const idleLines = [
+      "Hmm, hva tror du svaret er?",
+      "Jeg fant, jeg fant — et godt spørsmål!",
+      "Tenk deg godt om, dette klarer du!",
+      "Hvilket svar velger du nå?",
+      "Spennende! Velg A, B eller C!"
+    ];
+
+    const happyLines = [
+      "Jeg fant, jeg fant — helt riktig!",
+      "Strålende! Du kan dine saker!",
+      "Hurra! Ett steg nærmere 10!",
+      "Blinkskudd! Askeladden jubler!",
+      "Kjempebra jobba!"
+    ];
+
+    const oopsLines = [
+      "Uffda! Det kostet ett liv.",
+      "Ikke helt! Prøv igjen på neste!",
+      "Å nei, trollet lurte oss litt der!",
+      "Bom! Men vi gir oss ikke!"
+    ];
+
+    function nextQuestion() {
+      answered = false;
+      askedCount++;
+      currentQ = drawQuestion();
+
+      categoryTag.textContent = currentQ.cat;
+      questionCountEl.textContent = `Spørsmål ${askedCount}`;
+      questionText.textContent = currentQ.q;
+
+      feedbackBox.className = "feedback-box";
+      optionsContainer.innerHTML = "";
+
+      const letters = ["A", "B", "C"];
+      currentQ.options.forEach((optText, idx) => {
+        const btn = document.createElement("button");
+        btn.className = "option-btn";
+        btn.innerHTML = `<span class="option-letter">${letters[idx]}</span><span>${optText}</span>`;
+        btn.addEventListener("click", () => handleAnswer(idx));
+        optionsContainer.appendChild(btn);
+      });
+
+      if (askedCount > 1) {
+        setHeroMood("idle", idleLines[Math.floor(Math.random() * idleLines.length)]);
+      }
+      updateHUD();
+    }
+
+    function handleAnswer(selectedIdx) {
+      if (answered) return;
+      answered = true;
+
+      const buttons = optionsContainer.querySelectorAll(".option-btn");
+      buttons.forEach((b) => (b.disabled = true));
+
+      const isCorrect = selectedIdx === currentQ.answer;
+      buttons[currentQ.answer].classList.add("correct");
+
+      if (isCorrect) {
+        cleared++;
+        streak++;
+        sfxCorrect();
+        setHeroMood("happy", happyLines[Math.floor(Math.random() * happyLines.length)]);
+        feedbackBox.className = "feedback-box show ok";
+        feedbackText.textContent = `Riktig! ${currentQ.fact}`;
+        nextBtn.textContent = cleared >= GOAL ? "Se premien! 👑" : "Neste →";
+      } else {
+        buttons[selectedIdx].classList.add("wrong");
+        lives--;
+        streak = 0;
+        sfxWrong();
+
+        const lostHeart = livesDisplay.querySelectorAll(".heart")[lives];
+        if (lostHeart) {
+          lostHeart.classList.add("hit");
+          setTimeout(() => lostHeart.classList.remove("hit"), 500);
+        }
+
+        setHeroMood("oops", oopsLines[Math.floor(Math.random() * oopsLines.length)]);
+        feedbackBox.className = "feedback-box show bad";
+        feedbackText.textContent = `Feil! Riktig svar var «${currentQ.options[currentQ.answer]}». ${currentQ.fact}`;
+        nextBtn.textContent = lives <= 0 ? "Se resultat" : "Neste →";
+      }
+
+      updateHUD();
+    }
+
+    function proceedAfterFeedback() {
+      if (!answered) return;
+      if (cleared >= GOAL) {
+        triggerWin();
+      } else if (lives <= 0) {
+        triggerGameOver();
+      } else {
+        nextQuestion();
+      }
+    }
+
+    function triggerWin() {
+      roundsWon++;
+      updateHUD();
+      showScreen("win");
+      setHeroMood("win", "Hurra!! Du klarte alle 10 spørsmålene!");
+      sfxWin();
+      startConfetti();
+
+      const livesText = lives === 3 ? "med alle 3 liv i behold!" : `med ${lives} liv igjen!`;
+      winSummary.textContent = `Fantastisk jobba — du klarte 10 spørsmål ${livesText} Nå er du klar for en ny runde!`;
+
+      let countdown = 5;
+      autoRestartNote.textContent = `Starter ny runde automatisk om ${countdown} sekunder...`;
+      clearInterval(autoRestartTimer);
+      autoRestartTimer = setInterval(() => {
+        countdown--;
+        if (countdown <= 0) {
+          clearInterval(autoRestartTimer);
+          startRound();
+        } else {
+          autoRestartNote.textContent = `Starter ny runde automatisk om ${countdown} sekunder...`;
+        }
+      }, 1000);
+    }
+
+    function triggerGameOver() {
+      showScreen("gameover");
+      setHeroMood("oops", "Ikke gi opp! Vi prøver en gang til!");
+      gameoverSummary.textContent = `Du klarte ${cleared} av ${GOAL} spørsmål før de 3 livene tok slutt. Askeladden heier på deg!`;
+    }
+
+    // Event listeners
+    document.getElementById("start-btn").addEventListener("click", startRound);
+    document.getElementById("play-again-win-btn").addEventListener("click", startRound);
+    document.getElementById("play-again-lose-btn").addEventListener("click", startRound);
+    nextBtn.addEventListener("click", proceedAfterFeedback);
+
+    // Keyboard shortcuts (1, 2, 3 and Enter)
+    window.addEventListener("keydown", (e) => {
+      if (screenPlay.style.display === "block") {
+        if (!answered && ["1", "2", "3"].includes(e.key)) {
+          handleAnswer(Number(e.key) - 1);
+        } else if (answered && (e.key === "Enter" || e.key === " ")) {
+          e.preventDefault();
+          proceedAfterFeedback();
+        }
+      } else if (e.key === "Enter") {
+        if (screenStart.classList.contains("active") ||
+            screenWin.classList.contains("active") ||
+            screenGameover.classList.contains("active")) {
+          startRound();
+        }
+      }
+    });
+
+    // Simple festive confetti (Norwegian flag + gold colors)
+    const canvas = document.getElementById("confetti");
+    const ctx = canvas.getContext("2d");
+    let confettiPieces = [];
+    let confettiAnim = null;
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener("resize", resizeCanvas);
+    resizeCanvas();
+
+    function startConfetti() {
+      const colors = ["#ba0c2f", "#00205b", "#ffffff", "#f5b82e", "#34a064"];
+      confettiPieces = Array.from({ length: 110 }, () => ({
+        x: Math.random() * canvas.width,
+        y: -20 - Math.random() * canvas.height * 0.6,
+        w: 7 + Math.random() * 6,
+        h: 10 + Math.random() * 6,
+        vy: 2.5 + Math.random() * 3.5,
+        vx: (Math.random() - 0.5) * 2.5,
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 0.16,
+        color: colors[Math.floor(Math.random() * colors.length)]
+      }));
+
+      function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        confettiPieces.forEach((p) => {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.rot += p.vrot;
+          if (p.y > canvas.height + 20) {
+            p.y = -15;
+            p.x = Math.random() * canvas.width;
+          }
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+          ctx.restore();
+        });
+        confettiAnim = requestAnimationFrame(draw);
+      }
+      draw();
+    }
+
+    function stopConfetti() {
+      if (confettiAnim) {
+        cancelAnimationFrame(confettiAnim);
+        confettiAnim = null;
+      }
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+
+    // Boot
+    initTrail();
+    deck = shuffle(QUESTIONS);
+    updateHUD();
+  </script>
+</body>
+</html>

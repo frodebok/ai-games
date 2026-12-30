@@ -1,0 +1,3263 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Froskehopp — 2D Tidsløp</title>
+  <style>
+    :root {
+      --bg: #0f1f1c;
+      --panel: rgba(15, 31, 28, 0.86);
+      --border: rgba(140, 230, 175, 0.25);
+      --accent: #5ee68a;
+      --gold: #ffd84d;
+      --silver: #d4e0e8;
+      --bronze: #e09153;
+      --text: #eefaf2;
+      --muted: #9bc4b0;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at top, #18362e 0%, #0b1714 100%);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      overflow-x: hidden;
+    }
+
+    .game-shell {
+      width: 100%;
+      max-width: 1040px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 16px;
+      backdrop-filter: blur(8px);
+    }
+
+    .title-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .title-group h1 {
+      margin: 0;
+      font-size: 1.15rem;
+      letter-spacing: 0.02em;
+      color: var(--accent);
+    }
+
+    .level-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .level-btn {
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.12s, background 0.15s, border-color 0.15s;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .level-btn:hover {
+      background: rgba(94, 230, 138, 0.18);
+      border-color: var(--accent);
+    }
+
+    .level-btn.active {
+      background: var(--accent);
+      color: #0b1c15;
+      border-color: var(--accent);
+    }
+
+    .controls-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .icon-btn {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 10px;
+      padding: 6px 11px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .icon-btn:hover {
+      background: rgba(255, 255, 255, 0.16);
+    }
+
+    .canvas-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 2px solid var(--border);
+      box-shadow: 0 20px 55px rgba(0, 0, 0, 0.55);
+      background: #142c2a;
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .hud-overlay {
+      position: absolute;
+      top: 12px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+    }
+
+    .hud-card {
+      background: rgba(11, 24, 21, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 12px;
+      padding: 8px 14px;
+      backdrop-filter: blur(6px);
+    }
+
+    .timer {
+      font-variant-numeric: tabular-nums;
+      font-size: 1.55rem;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      color: #ffffff;
+      line-height: 1.1;
+    }
+
+    .sub-hud {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .medal-targets {
+      display: flex;
+      gap: 10px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      margin-top: 2px;
+    }
+
+    .modal-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(8, 18, 16, 0.76);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .modal-overlay.show {
+      display: flex;
+    }
+
+    .modal-card {
+      background: #132823;
+      border: 1px solid rgba(94, 230, 138, 0.45);
+      border-radius: 18px;
+      padding: 24px 28px;
+      max-width: 420px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+    }
+
+    .modal-card h2 {
+      margin: 0 0 6px;
+      font-size: 1.5rem;
+      color: var(--accent);
+    }
+
+    .modal-medal {
+      font-size: 2.6rem;
+      margin: 6px 0;
+    }
+
+    .modal-time {
+      font-size: 2rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      margin: 4px 0 8px;
+    }
+
+    .modal-meta {
+      color: var(--muted);
+      font-size: 0.9rem;
+      margin-bottom: 18px;
+      line-height: 1.45;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #0b1c15;
+      border: none;
+      border-radius: 11px;
+      padding: 10px 18px;
+      font-size: 0.92rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-primary:hover {
+      filter: brightness(1.08);
+    }
+
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.1);
+      color: var(--text);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 11px;
+      padding: 10px 16px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-secondary:hover {
+      background: rgba(255, 255, 255, 0.18);
+    }
+
+    .footer-help {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.84rem;
+      color: var(--muted);
+      padding: 2px 6px;
+    }
+
+    kbd {
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 5px;
+      padding: 1px 6px;
+      font-family: inherit;
+      font-size: 0.8rem;
+      color: #fff;
+    }
+  </style>
+</head>
+<body>
+  <div class="game-shell">
+    <div class="topbar">
+      <div class="title-group">
+        <span style="font-size:1.35rem;">🐸</span>
+        <h1>Froskehopp</h1>
+      </div>
+      <div class="level-pills" id="levelPills"></div>
+      <div class="controls-right">
+        <button class="icon-btn" id="btnGhost" title="Vis/skjul spøkelse av bestetid (G)">👻 Spøkelse</button>
+        <button class="icon-btn" id="btnMusic" title="Slå av/på musikk">🎵 Musikk</button>
+        <button class="icon-btn" id="btnRestart" title="Start løypa på nytt (R)">↻ Restart (R)</button>
+        <button class="icon-btn" id="btnMute" title="Slå av/på lyd (M)">🔊 Lyd</button>
+      </div>
+    </div>
+
+    <div class="canvas-wrap">
+      <canvas id="gameCanvas" width="1024" height="576"></canvas>
+
+      <div class="hud-overlay">
+        <div class="hud-card">
+          <div class="timer" id="hudTimer">0.00 s</div>
+          <div class="sub-hud" id="hudSub">Hold SPACE for å lade hopp</div>
+          <div class="sub-hud" id="hudPowerups" style="margin-top:4px; color:#fff; font-weight:600;"></div>
+        </div>
+        <div class="hud-card" style="text-align:right;">
+          <div style="font-weight:700; font-size:0.92rem;" id="hudLevelName">Bane 1</div>
+          <div class="medal-targets" id="hudMedals"></div>
+          <div class="sub-hud" id="hudBest">Beste tid: —</div>
+        </div>
+      </div>
+
+      <div class="modal-overlay" id="finishModal">
+        <div class="modal-card">
+          <h2 id="modalTitle">Løype fullført!</h2>
+          <div class="modal-medal" id="modalMedal">🥇</div>
+          <div class="modal-time" id="modalTime">0.00 s</div>
+          <div class="modal-meta" id="modalMeta"></div>
+          <div class="modal-actions">
+            <button class="btn-secondary" id="modalRetry">Prøv igjen (R)</button>
+            <button class="btn-primary" id="modalNext">Neste løype (Enter)</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer-help">
+      <div>
+        <kbd>Space</kbd> Hold &amp; slipp for å hoppe (lengre hold = lengre hopp) ·
+        <kbd>←</kbd><kbd>→</kbd> / <kbd>A</kbd><kbd>D</kbd> Sikt ·
+        <kbd>R</kbd> Restart
+      </div>
+      <div>✨ Gullflue <strong>-0.5s</strong> · ⚡ Turbo · 🪶 Dobbelthopp · 🫧 Skjold</div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // AUDIO SYNTH (Web Audio API — zero external dependencies)
+    // =========================================================================
+    class SoundFX {
+      constructor() {
+        this.ctx = null;
+        this.musicBus = null;
+        this.noiseBuf = null;
+        this.muted = false;
+        this.musicOn = true;
+        this.musicTimer = null;
+        this.stepIdx = 0;
+        this.theme = "pond";
+      }
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) {
+            this.ctx = new AudioCtx();
+            // Warm master bus for music (soft lowpass + gentle volume)
+            const lp = this.ctx.createBiquadFilter();
+            lp.type = "lowpass";
+            lp.frequency.value = 2400;
+            this.musicBus = this.ctx.createGain();
+            this.musicBus.gain.value = 0.72;
+            lp.connect(this.musicBus);
+            this.musicBus.connect(this.ctx.destination);
+            this.musicFilter = lp;
+
+            // Prebuild short white-noise buffer for soft brushed shaker percussion
+            const len = Math.floor(this.ctx.sampleRate * 0.08);
+            this.noiseBuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+            const data = this.noiseBuf.getChannelData(0);
+            for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+          }
+        }
+        if (this.ctx && this.ctx.state === "suspended") {
+          this.ctx.resume();
+        }
+        if (this.musicOn && !this.musicTimer && this.ctx) {
+          this.startMusicLoop();
+        }
+      }
+      setTheme(theme) {
+        this.theme = theme || "pond";
+      }
+      playMarimba(freq, vol = 0.065, dur = 0.28, bell = false) {
+        if (!this.ctx || !this.musicFilter) return;
+        const now = this.ctx.currentTime;
+        const osc1 = this.ctx.createOscillator();
+        const osc2 = this.ctx.createOscillator();
+        const g1 = this.ctx.createGain();
+        const g2 = this.ctx.createGain();
+
+        osc1.type = "sine";
+        osc1.frequency.setValueAtTime(freq, now);
+        // Subtle wood/bell overtone
+        osc2.type = bell ? "sine" : "triangle";
+        osc2.frequency.setValueAtTime(freq * (bell ? 3.0 : 4.0), now);
+
+        g1.gain.setValueAtTime(0.0001, now);
+        g1.gain.linearRampToValueAtTime(vol, now + 0.008);
+        g1.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+
+        g2.gain.setValueAtTime(0.0001, now);
+        g2.gain.linearRampToValueAtTime(vol * (bell ? 0.16 : 0.12), now + 0.004);
+        g2.gain.exponentialRampToValueAtTime(0.0005, now + dur * 0.35);
+
+        osc1.connect(g1); g1.connect(this.musicFilter);
+        osc2.connect(g2); g2.connect(this.musicFilter);
+        osc1.start(now); osc2.start(now);
+        osc1.stop(now + dur + 0.02); osc2.stop(now + dur + 0.02);
+      }
+      playPadChord(freqs, vol = 0.022, dur = 1.65) {
+        if (!this.ctx || !this.musicFilter) return;
+        const now = this.ctx.currentTime;
+        for (const f of freqs) {
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(f, now);
+          g.gain.setValueAtTime(0.0001, now);
+          g.gain.linearRampToValueAtTime(vol, now + 0.16);
+          g.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+          osc.connect(g);
+          g.connect(this.musicFilter);
+          osc.start(now);
+          osc.stop(now + dur + 0.04);
+        }
+      }
+      playBass(freq, vol = 0.07, dur = 0.36) {
+        if (!this.ctx || !this.musicFilter) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, now);
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(vol, now + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        osc.connect(g);
+        g.connect(this.musicFilter);
+        osc.start(now);
+        osc.stop(now + dur + 0.02);
+      }
+      playBongo(high = false) {
+        if (!this.ctx || !this.musicFilter) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = "sine";
+        const f0 = high ? 250 : 155;
+        osc.frequency.setValueAtTime(f0, now);
+        osc.frequency.exponentialRampToValueAtTime(f0 * 0.56, now + 0.09);
+        g.gain.setValueAtTime(0.045, now);
+        g.gain.exponentialRampToValueAtTime(0.0008, now + 0.1);
+        osc.connect(g);
+        g.connect(this.musicFilter);
+        osc.start(now);
+        osc.stop(now + 0.11);
+      }
+      playShaker(accent = false) {
+        if (!this.ctx || !this.noiseBuf || !this.musicBus) return;
+        const now = this.ctx.currentTime;
+        const src = this.ctx.createBufferSource();
+        src.buffer = this.noiseBuf;
+        const bp = this.ctx.createBiquadFilter();
+        bp.type = "bandpass";
+        bp.frequency.value = 5800;
+        bp.Q.value = 1.6;
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(accent ? 0.018 : 0.009, now);
+        g.gain.exponentialRampToValueAtTime(0.0005, now + 0.045);
+        src.connect(bp); bp.connect(g); g.connect(this.musicBus);
+        src.start(now);
+      }
+      startMusicLoop() {
+        if (this.musicTimer) return;
+        // 3 distinct 32-step (4-bar) Donkey Kong-inspired biome tracks!
+        const tracks = {
+          jungle: {
+            // Warm sunny tropical marimba groove (Cmaj7 -> Am7 -> Fmaj7 -> G6)
+            chords: [
+              [261.63, 329.63, 392.00, 493.88],
+              [220.00, 261.63, 329.63, 392.00],
+              [174.61, 220.00, 261.63, 329.63],
+              [196.00, 246.94, 293.66, 329.63],
+            ],
+            bass: [
+              130.81, 0, 0, 130.81, 0, 0, 196.00, 0,
+              110.00, 0, 0, 110.00, 0, 0, 164.81, 0,
+               87.31, 0, 0,  87.31, 0, 0, 130.81, 0,
+               98.00, 0, 0,  98.00, 0, 110.0, 123.47, 0,
+            ],
+            lead: [
+              523.25, 0, 659.25, 0, 783.99, 659.25, 0, 587.33,
+              523.25, 0, 440.00, 523.25, 659.25, 0, 587.33, 0,
+              440.00, 0, 523.25, 659.25, 698.46, 659.25, 523.25, 0,
+              587.33, 0, 659.25, 783.99, 0, 659.25, 587.33, 0,
+            ],
+            bell: false,
+            perc: true,
+          },
+          sunset: {
+            // Atmospheric twilight canyon groove (Dm7 -> Bbmaj7 -> Gm7 -> A7)
+            chords: [
+              [293.66, 349.23, 440.00, 523.25],
+              [233.08, 293.66, 349.23, 440.00],
+              [196.00, 233.08, 293.66, 349.23],
+              [220.00, 277.18, 329.63, 392.00],
+            ],
+            bass: [
+              146.83, 0, 0, 146.83, 0, 0, 110.00, 0,
+              116.54, 0, 0, 116.54, 0, 0, 174.61, 0,
+               98.00, 0, 0,  98.00, 0, 0, 146.83, 0,
+              110.00, 0, 0, 110.00, 0, 130.81, 138.59, 0,
+            ],
+            lead: [
+              587.33, 0, 523.25, 440.00, 0, 523.25, 587.33, 0,
+              466.16, 0, 440.00, 349.23, 0, 440.00, 523.25, 0,
+              392.00, 0, 466.16, 587.33, 0, 523.25, 466.16, 0,
+              440.00, 0, 554.37, 659.25, 0, 587.33, 554.37, 0,
+            ],
+            bell: false,
+            perc: true,
+          },
+          alpine: {
+            // Dreamy crystalline alpine bells (Em9 -> Cmaj7 -> G -> D)
+            chords: [
+              [329.63, 392.00, 493.88, 587.33],
+              [261.63, 329.63, 392.00, 493.88],
+              [196.00, 246.94, 293.66, 392.00],
+              [293.66, 369.99, 440.00, 587.33],
+            ],
+            bass: [
+               82.41, 0, 0, 0, 123.47, 0, 0, 0,
+              130.81, 0, 0, 0,  98.00, 0, 0, 0,
+               98.00, 0, 0, 0, 146.83, 0, 0, 0,
+              146.83, 0, 0, 0, 110.00, 0, 0, 0,
+            ],
+            lead: [
+              659.25, 0, 783.99, 0, 987.77, 0, 739.99, 0,
+              783.99, 0, 659.25, 0, 523.25, 0, 659.25, 0,
+              587.33, 0, 783.99, 0, 987.77, 0, 880.00, 0,
+              739.99, 0, 587.33, 0, 659.25, 0, 0, 0,
+            ],
+            bell: true,
+            perc: false,
+          },
+        };
+
+        this.musicTimer = setInterval(() => {
+          if (this.muted || !this.musicOn || !this.ctx || this.ctx.state !== "running") return;
+          const key = this.theme === "sunset" ? "sunset" : (this.theme === "alpine" || this.theme === "sky") ? "alpine" : "jungle";
+          const tr = tracks[key];
+          const s = this.stepIdx % 32;
+          const bar = Math.floor(s / 8);
+
+          // Warm pad chord swell at the start of every bar
+          if (s % 8 === 0) {
+            this.playPadChord(tr.chords[bar], tr.bell ? 0.018 : 0.021, 1.55);
+          }
+
+          // Bass groove
+          const b = tr.bass[s];
+          if (b > 0) this.playBass(b, 0.068, 0.34);
+
+          // Marimba / Alpine bell melody (every other loop adds subtle octave sparkle!)
+          const m = tr.lead[s];
+          const secondPass = Math.floor(this.stepIdx / 32) % 2 === 1;
+          if (m > 0) {
+            const note = secondPass && s % 4 === 0 && !tr.bell ? m * 1.0 : m;
+            this.playMarimba(note, tr.bell ? 0.048 : 0.06, tr.bell ? 0.55 : 0.27, tr.bell);
+          }
+
+          // Gentle island percussion (bongos + soft shaker) on jungle/sunset
+          if (tr.perc) {
+            this.playShaker(s % 4 === 2);
+            if (s % 8 === 0 || s % 8 === 3) this.playBongo(false);
+            if (s % 8 === 6) this.playBongo(true);
+          } else if (s % 4 === 0) {
+            this.playShaker(false);
+          }
+
+          this.stepIdx++;
+        }, 195);
+      }
+      playTone({ freq = 440, endFreq = null, duration = 0.12, type = "sine", gain = 0.14 }) {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (endFreq !== null) {
+          osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+        }
+        g.gain.setValueAtTime(gain, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + duration);
+        osc.connect(g);
+        g.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration);
+      }
+      jump(chargeRatio) {
+        const base = 190 + chargeRatio * 140;
+        this.playTone({ freq: base, endFreq: base * 2.3, duration: 0.16, type: "triangle", gain: 0.16 });
+      }
+      land() {
+        this.playTone({ freq: 140, endFreq: 70, duration: 0.07, type: "sine", gain: 0.11 });
+      }
+      wallStick() {
+        this.playTone({ freq: 220, endFreq: 130, duration: 0.08, type: "triangle", gain: 0.12 });
+      }
+      bounce() {
+        this.playTone({ freq: 240, endFreq: 760, duration: 0.24, type: "sine", gain: 0.18 });
+      }
+      fly() {
+        this.playTone({ freq: 660, endFreq: 1320, duration: 0.14, type: "sine", gain: 0.13 });
+      }
+      tongue() {
+        this.playTone({ freq: 280, endFreq: 920, duration: 0.09, type: "triangle", gain: 0.12 });
+      }
+      powerup() {
+        this.playTone({ freq: 440, endFreq: 880, duration: 0.12, type: "triangle", gain: 0.14 });
+        setTimeout(() => this.playTone({ freq: 660, endFreq: 1180, duration: 0.14, type: "triangle", gain: 0.14 }), 70);
+      }
+      doubleJump() {
+        this.playTone({ freq: 340, endFreq: 740, duration: 0.13, type: "sine", gain: 0.15 });
+      }
+      shieldPop() {
+        this.playTone({ freq: 520, endFreq: 210, duration: 0.16, type: "sine", gain: 0.16 });
+      }
+      splash() {
+        this.playTone({ freq: 260, endFreq: 65, duration: 0.22, type: "sawtooth", gain: 0.1 });
+      }
+      checkpoint() {
+        this.playTone({ freq: 523, endFreq: 784, duration: 0.18, type: "triangle", gain: 0.13 });
+      }
+      win() {
+        [523, 659, 784, 1046].forEach((f, i) => {
+          setTimeout(() => this.playTone({ freq: f, endFreq: f * 1.03, duration: 0.18, type: "triangle", gain: 0.14 }), i * 85);
+        });
+      }
+    }
+
+    const sfx = new SoundFX();
+
+    // =========================================================================
+    // PHYSICS CONSTANTS (tuned mathematically for crisp 2D frog jumps)
+    // =========================================================================
+    const GRAVITY = 1550;
+    const MAX_CHARGE_TIME = 0.68;
+    const MIN_JUMP_SPEED = 240; // quick tap = crisp ~35px micro-hop
+    const MAX_JUMP_SPEED = 940;
+    const LAUNCH_ANGLE = (56 * Math.PI) / 180; // ~56 deg -> max dx ~528px, max h ~196px
+    const WALL_LAUNCH_ANGLE = (64 * Math.PI) / 180; // steeper angle for snappy wall-climbing
+    const AIR_NUDGE = 280;
+    const COYOTE_TIME = 0.09;
+    const WATER_Y = 532;
+
+    // =========================================================================
+    // 5 HANDCRAFTED COURSES
+    // Platform types: "solid", "lily" (sinks 0.75s after landing), "bounce", "moving"
+    // =========================================================================
+    const LEVELS = [
+      {
+        id: 1,
+        theme: "pond",
+        name: "Bane 1: Morgendammen",
+        hint: "Hold SPACE lenge for lange hopp, kort for små hopp!",
+        worldWidth: 2150,
+        medals: { gold: 7.5, silver: 11.0, bronze: 16.0 },
+        spawn: { x: 110, y: 420 },
+        goal: { x: 1960, y: 340 },
+        platforms: [
+          { x: 30, y: 450, w: 220, h: 90, type: "solid" },
+          { x: 360, y: 420, w: 170, h: 120, type: "solid" },
+          { x: 660, y: 370, w: 180, h: 170, type: "solid" },
+          { x: 1000, y: 410, w: 160, h: 130, type: "solid" },
+          { x: 1310, y: 345, w: 190, h: 195, type: "solid" },
+          { x: 1630, y: 390, w: 140, h: 150, type: "solid" },
+          { x: 1870, y: 340, w: 210, h: 200, type: "solid" },
+        ],
+        hazards: [],
+        checkpoints: [],
+        flies: [
+          { x: 585, y: 290 },
+          { x: 1225, y: 270 },
+          { x: 1790, y: 275 },
+        ],
+      },
+      {
+        id: 2,
+        theme: "pond",
+        name: "Bane 2: Synkende Vannliljer",
+        hint: "Vannliljene flyter på vannflaten og synker raskt — hopp videre i rytme!",
+        worldWidth: 2450,
+        medals: { gold: 8.5, silver: 12.5, bronze: 18.0 },
+        spawn: { x: 100, y: 455 },
+        goal: { x: 2260, y: 460 },
+        platforms: [
+          { x: 20, y: 485, w: 190, h: 60, type: "solid" },
+          { x: 310, y: 522, w: 125, h: 20, type: "lily" },
+          { x: 565, y: 522, w: 125, h: 20, type: "lily" },
+          { x: 825, y: 522, w: 125, h: 20, type: "lily" },
+          { x: 1085, y: 475, w: 175, h: 70, type: "solid" },
+          { x: 1385, y: 522, w: 120, h: 20, type: "lily" },
+          { x: 1645, y: 522, w: 120, h: 20, type: "lily" },
+          { x: 1905, y: 522, w: 120, h: 20, type: "lily" },
+          { x: 2150, y: 460, w: 230, h: 85, type: "solid" },
+        ],
+        hazards: [],
+        checkpoints: [{ x: 1175, y: 475 }],
+        flies: [
+          { x: 495, y: 425 },
+          { x: 990, y: 410 },
+          { x: 1820, y: 420 },
+        ],
+      },
+      {
+        id: 3,
+        theme: "forest",
+        name: "Bane 3: Soppeskogen",
+        hint: "Røde sopper gir deg super-sprett! Pass opp for torner.",
+        worldWidth: 2550,
+        medals: { gold: 9.0, silver: 13.5, bronze: 19.5 },
+        spawn: { x: 100, y: 430 },
+        goal: { x: 2350, y: 240 },
+        platforms: [
+          { x: 20, y: 460, w: 200, h: 80, type: "solid" },
+          { x: 350, y: 440, w: 110, h: 26, type: "bounce" },
+          { x: 610, y: 280, w: 220, h: 260, type: "solid" },
+          { x: 960, y: 360, w: 240, h: 180, type: "solid" },
+          { x: 1320, y: 425, w: 110, h: 26, type: "bounce" },
+          { x: 1580, y: 250, w: 210, h: 290, type: "solid" },
+          { x: 1920, y: 390, w: 110, h: 26, type: "bounce" },
+          { x: 2210, y: 240, w: 250, h: 300, type: "solid" },
+        ],
+        hazards: [
+          { x: 685, y: 280, w: 60, h: 12 },
+          { x: 1050, y: 360, w: 65, h: 12 },
+          { x: 1660, y: 250, w: 55, h: 12 },
+        ],
+        checkpoints: [{ x: 1005, y: 360 }],
+        flies: [
+          { x: 520, y: 185 },
+          { x: 1470, y: 165 },
+          { x: 2090, y: 155 },
+        ],
+      },
+      {
+        id: 4,
+        theme: "forest",
+        name: "Bane 4: Drivved-elva",
+        hint: "Tim hoppene dine på drivved som flyter frem og tilbake.",
+        worldWidth: 2700,
+        medals: { gold: 10.5, silver: 15.0, bronze: 22.0 },
+        spawn: { x: 95, y: 420 },
+        goal: { x: 2500, y: 310 },
+        platforms: [
+          { x: 20, y: 450, w: 185, h: 90, type: "solid" },
+          { x: 340, y: 420, w: 135, h: 24, type: "moving", rangeX: 110, speed: 1.7, phase: 0 },
+          { x: 740, y: 375, w: 135, h: 24, type: "moving", rangeX: 120, speed: 2.0, phase: 2.1 },
+          { x: 1130, y: 390, w: 190, h: 150, type: "solid" },
+          { x: 1450, y: 395, w: 115, h: 24, type: "lily" },
+          { x: 1740, y: 350, w: 135, h: 24, type: "moving", rangeX: 125, speed: 2.2, phase: 1.0 },
+          { x: 2110, y: 410, w: 105, h: 26, type: "bounce" },
+          { x: 2370, y: 310, w: 250, h: 230, type: "solid" },
+        ],
+        hazards: [
+          { x: 1200, y: 390, w: 50, h: 12 },
+        ],
+        checkpoints: [{ x: 1165, y: 390 }],
+        flies: [
+          { x: 620, y: 295 },
+          { x: 1620, y: 275 },
+          { x: 2260, y: 200 },
+        ],
+        powerups: [
+          { x: 930, y: 310, type: "shield" },
+          { x: 1940, y: 275, type: "boost" },
+        ],
+      },
+      {
+        id: 5,
+        theme: "sunset",
+        name: "Bane 5: Mesterløypa",
+        hint: "Alt på én gang! Øvre rute med gullfluer er raskest.",
+        worldWidth: 3150,
+        medals: { gold: 12.0, silver: 17.0, bronze: 25.0 },
+        spawn: { x: 95, y: 420 },
+        goal: { x: 2940, y: 260 },
+        platforms: [
+          { x: 20, y: 450, w: 185, h: 90, type: "solid" },
+          { x: 315, y: 430, w: 110, h: 24, type: "lily" },
+          { x: 560, y: 415, w: 105, h: 26, type: "bounce" },
+          // Upper shortcut vs lower safe path
+          { x: 820, y: 235, w: 140, h: 24, type: "lily" },
+          { x: 840, y: 400, w: 220, h: 140, type: "solid" },
+          { x: 1160, y: 365, w: 130, h: 24, type: "moving", rangeX: 100, speed: 2.1, phase: 0.4 },
+          { x: 1510, y: 375, w: 190, h: 165, type: "solid" },
+          { x: 1835, y: 420, w: 110, h: 24, type: "lily" },
+          { x: 2085, y: 420, w: 105, h: 26, type: "bounce" },
+          { x: 2350, y: 265, w: 180, h: 275, type: "solid" },
+          { x: 2645, y: 330, w: 105, h: 24, type: "lily" },
+          { x: 2840, y: 260, w: 240, h: 280, type: "solid" },
+        ],
+        hazards: [
+          { x: 925, y: 400, w: 55, h: 12 },
+          { x: 2415, y: 265, w: 55, h: 12 },
+        ],
+        checkpoints: [{ x: 1560, y: 375 }],
+        flies: [
+          { x: 890, y: 180 },
+          { x: 1365, y: 265 },
+          { x: 2235, y: 170 },
+          { x: 2740, y: 215 },
+        ],
+        powerups: [
+          { x: 455, y: 350, type: "boost" },
+          { x: 1700, y: 315, type: "doubleJump" },
+          { x: 2510, y: 210, type: "shield" },
+        ],
+      },
+      {
+        id: 6,
+        theme: "sunset",
+        name: "Bane 6: Klatrekløfta",
+        hint: "Hopp mot veggene for å sette deg fast — og sprett sikksakk oppover!",
+        worldWidth: 2500,
+        medals: { gold: 13.0, silver: 18.5, bronze: 26.0 },
+        spawn: { x: 110, y: 440 },
+        goal: { x: 2290, y: 175 },
+        platforms: [
+          // Start floor extending into the first wall-jump chimney
+          { x: 20, y: 470, w: 510, h: 70, type: "solid" },
+          // Chimney 1: left wall hangs above floor (y:155..385), right wall at x=530 (225px gap)
+          { x: 240, y: 155, w: 65, h: 230, type: "solid" },
+          { x: 530, y: 195, w: 220, h: 345, type: "solid" },
+          // Mid sinking lily across canyon
+          { x: 920, y: 275, w: 120, h: 24, type: "lily" },
+          // Mid floor extending into tower 2
+          { x: 1180, y: 430, w: 460, h: 110, type: "solid" },
+          // Chimney 2: left wall hangs above floor (y:140..345), right wall at x=1640 (215px gap)
+          { x: 1360, y: 140, w: 65, h: 205, type: "solid" },
+          { x: 1640, y: 145, w: 100, h: 395, type: "solid" },
+          // Final lily + goal summit
+          { x: 1900, y: 215, w: 115, h: 24, type: "lily" },
+          { x: 2150, y: 175, w: 260, h: 365, type: "solid" },
+        ],
+        hazards: [
+          { x: 605, y: 195, w: 55, h: 12 },
+          { x: 1265, y: 430, w: 50, h: 12 },
+        ],
+        checkpoints: [{ x: 1215, y: 430 }],
+        flies: [
+          { x: 418, y: 245 },
+          { x: 1060, y: 195 },
+          { x: 1532, y: 210 },
+          { x: 2035, y: 140 },
+        ],
+        powerups: [
+          { x: 830, y: 150, type: "doubleJump" },
+          { x: 1245, y: 380, type: "shield" },
+        ],
+      },
+      {
+        id: 7,
+        theme: "sky",
+        name: "Bane 7: Kjempetreet",
+        hint: "Klatre helt til toppen! Bruk vegger, sopper og bonuser.",
+        worldWidth: 1320,
+        worldHeight: 1620,
+        waterY: 1580,
+        medals: { gold: 14.5, silver: 21.0, bronze: 30.0 },
+        spawn: { x: 200, y: 1495 },
+        goal: { x: 660, y: 185 },
+        platforms: [
+          // Ground base
+          { x: 80, y: 1525, w: 380, h: 95, type: "solid" },
+          // First climb: steps + bounce mushroom
+          { x: 560, y: 1435, w: 180, h: 185, type: "solid" },
+          { x: 840, y: 1345, w: 110, h: 26, type: "bounce" },
+          { x: 640, y: 1145, w: 220, h: 32, type: "solid" },
+          // Left branch + wall-jump shaft up the middle
+          { x: 310, y: 1055, w: 210, h: 32, type: "solid" },
+          { x: 230, y: 740, w: 65, h: 270, type: "solid" },
+          { x: 525, y: 710, w: 65, h: 290, type: "solid" },
+          // Mid canopy checkpoint
+          { x: 590, y: 710, w: 240, h: 34, type: "solid" },
+          // Sinking lilies & moving branch
+          { x: 930, y: 635, w: 120, h: 24, type: "lily" },
+          { x: 650, y: 515, w: 140, h: 24, type: "moving", rangeX: 120, speed: 1.9, phase: 0.5 },
+          { x: 310, y: 420, w: 110, h: 26, type: "bounce" },
+          // Crown summit
+          { x: 540, y: 185, w: 260, h: 38, type: "solid" },
+        ],
+        hazards: [
+          { x: 710, y: 1145, w: 55, h: 12 },
+          { x: 690, y: 710, w: 50, h: 12 },
+        ],
+        checkpoints: [
+          { x: 625, y: 710 },
+        ],
+        flies: [
+          { x: 895, y: 1220 },
+          { x: 410, y: 845 },
+          { x: 990, y: 550 },
+          { x: 420, y: 260 },
+        ],
+        powerups: [
+          { x: 650, y: 1385, type: "boost" },
+          { x: 390, y: 1005, type: "doubleJump" },
+          { x: 785, y: 660, type: "shield" },
+        ],
+      },
+      {
+        id: 8,
+        theme: "sky",
+        name: "Bane 8: Himmelspiret",
+        hint: "Den ultimate klatringen opp til skyene! Fang bonuser på veien.",
+        worldWidth: 1750,
+        worldHeight: 1780,
+        waterY: 1740,
+        medals: { gold: 18.0, silver: 25.0, bronze: 36.0 },
+        spawn: { x: 170, y: 1650 },
+        goal: { x: 1460, y: 195 },
+        platforms: [
+          // Bottom start
+          { x: 60, y: 1680, w: 340, h: 100, type: "solid" },
+          { x: 490, y: 1615, w: 120, h: 24, type: "lily" },
+          { x: 720, y: 1555, w: 110, h: 26, type: "bounce" },
+          { x: 940, y: 1365, w: 230, h: 36, type: "solid" },
+          // Right-side wall-jump chimney
+          { x: 1180, y: 1020, w: 65, h: 290, type: "solid" },
+          { x: 1470, y: 980, w: 70, h: 360, type: "solid" },
+          { x: 1260, y: 1365, w: 210, h: 36, type: "solid" },
+          // Upper-right terrace (checkpoint 1)
+          { x: 990, y: 980, w: 255, h: 34, type: "solid" },
+          // Cross left on moving driftwood + lilies
+          { x: 680, y: 905, w: 135, h: 24, type: "moving", rangeX: 105, speed: 2.0, phase: 0 },
+          { x: 370, y: 825, w: 115, h: 24, type: "lily" },
+          { x: 140, y: 745, w: 110, h: 26, type: "bounce" },
+          // Upper-left perch (checkpoint 2)
+          { x: 340, y: 540, w: 220, h: 34, type: "solid" },
+          // Final ascent to the sky spire
+          { x: 690, y: 465, w: 135, h: 24, type: "moving", rangeX: 110, speed: 2.2, phase: 1.4 },
+          { x: 1000, y: 390, w: 110, h: 26, type: "bounce" },
+          { x: 1340, y: 195, w: 260, h: 40, type: "solid" },
+        ],
+        hazards: [
+          { x: 1025, y: 1365, w: 55, h: 12 },
+          { x: 1085, y: 980, w: 55, h: 12 },
+          { x: 425, y: 540, w: 50, h: 12 },
+        ],
+        checkpoints: [
+          { x: 1030, y: 980 },
+          { x: 380, y: 540 },
+        ],
+        flies: [
+          { x: 830, y: 1400 },
+          { x: 1355, y: 1125 },
+          { x: 540, y: 785 },
+          { x: 840, y: 365 },
+          { x: 1190, y: 205 },
+        ],
+        powerups: [
+          { x: 980, y: 1315, type: "shield" },
+          { x: 1185, y: 930, type: "boost" },
+          { x: 505, y: 490, type: "doubleJump" },
+        ],
+      },
+      {
+        id: 9,
+        theme: "alpine",
+        name: "Bane 9: Vinddalen",
+        hint: "Ri på oppdrift-vindene og pass opp for patruljerende veps!",
+        worldWidth: 2750,
+        worldHeight: 720,
+        waterY: 676,
+        medals: { gold: 12.5, silver: 17.5, bronze: 25.0 },
+        spawn: { x: 100, y: 585 },
+        goal: { x: 2550, y: 240 },
+        platforms: [
+          { x: 20, y: 615, w: 210, h: 105, type: "solid" },
+          { x: 350, y: 560, w: 170, h: 160, type: "ice" },
+          { x: 830, y: 380, w: 190, h: 340, type: "solid" },
+          { x: 1170, y: 460, w: 170, h: 260, type: "ice" },
+          { x: 1680, y: 300, w: 200, h: 420, type: "solid" },
+          { x: 2030, y: 365, w: 140, h: 24, type: "lily" },
+          { x: 2430, y: 240, w: 240, h: 480, type: "solid" },
+        ],
+        windZones: [
+          { x: 560, y: 220, w: 220, h: 440, strength: 2250 },
+          { x: 1400, y: 150, w: 230, h: 500, strength: 2350 },
+          { x: 2190, y: 120, w: 200, h: 520, strength: 2300 },
+        ],
+        wasps: [
+          { x: 925, y: 290, rangeX: 115, speed: 2.3, phase: 0 },
+          { x: 1780, y: 215, rangeX: 120, speed: 2.6, phase: 1.5 },
+        ],
+        hazards: [
+          { x: 900, y: 380, w: 50, h: 12 },
+        ],
+        checkpoints: [{ x: 1210, y: 460 }],
+        flies: [
+          { x: 670, y: 290 },
+          { x: 1515, y: 210 },
+          { x: 2290, y: 165 },
+        ],
+        powerups: [
+          { x: 430, y: 510, type: "shield" },
+          { x: 1295, y: 410, type: "boost" },
+        ],
+      },
+      {
+        id: 10,
+        theme: "alpine",
+        name: "Bane 10: Istinden",
+        hint: "Ri på oppdrift-vindene opp til høyre, klatre sjakten, og fly opp til toppen!",
+        worldWidth: 1680,
+        worldHeight: 1860,
+        waterY: 1820,
+        medals: { gold: 19.0, silver: 27.0, bronze: 38.0 },
+        spawn: { x: 160, y: 1730 },
+        goal: { x: 820, y: 180 },
+        platforms: [
+          { x: 60, y: 1760, w: 320, h: 100, type: "solid" },
+          { x: 480, y: 1680, w: 220, h: 32, type: "ice" },
+          { x: 820, y: 1580, w: 210, h: 32, type: "ice" },
+          // Checkpoint 1 platform to the RIGHT of Updraft 1 (no ceiling blocking the wind!)
+          { x: 1330, y: 1170, w: 280, h: 36, type: "solid" },
+          // Wall-jump chimney above Checkpoint 1 (230px gap between x=1190 and x=1420)
+          { x: 1125, y: 820, w: 65, h: 270, type: "solid" },
+          { x: 1420, y: 820, w: 70, h: 275, type: "solid" },
+          // Upper-right ice bridge connected to left chimney wall
+          { x: 740, y: 820, w: 385, h: 34, type: "ice" },
+          { x: 430, y: 745, w: 135, h: 24, type: "moving", rangeX: 95, speed: 2.1, phase: 0.3 },
+          { x: 150, y: 675, w: 210, h: 36, type: "solid" },
+          // Left updraft lifts you up to the final ice approach & summit
+          { x: 410, y: 340, w: 200, h: 32, type: "ice" },
+          { x: 700, y: 180, w: 260, h: 42, type: "solid" },
+        ],
+        windZones: [
+          { x: 1110, y: 1040, w: 200, h: 600, strength: 2450 },
+          { x: 140, y: 230, w: 200, h: 420, strength: 2400 },
+        ],
+        wasps: [
+          { x: 600, y: 1595, rangeX: 110, speed: 2.2, phase: 0.4 },
+          { x: 910, y: 735, rangeX: 120, speed: 2.5, phase: 1.8 },
+          { x: 520, y: 255, rangeX: 100, speed: 2.4, phase: 0.9 },
+        ],
+        hazards: [
+          { x: 875, y: 820, w: 55, h: 12 },
+        ],
+        checkpoints: [
+          { x: 1470, y: 1170 },
+          { x: 215, y: 675 },
+        ],
+        flies: [
+          { x: 1210, y: 1290 },
+          { x: 1305, y: 950 },
+          { x: 525, y: 645 },
+          { x: 240, y: 370 },
+          { x: 645, y: 175 },
+        ],
+        powerups: [
+          { x: 590, y: 1630, type: "shield" },
+          { x: 1535, y: 1120, type: "boost" },
+          { x: 280, y: 625, type: "doubleJump" },
+        ],
+      },
+    ];
+
+    // =========================================================================
+    // STORAGE FOR BEST TIMES & GHOST REPLAYS
+    // =========================================================================
+    const STORAGE_KEY = "froskehopp_best_v1";
+    const GHOST_KEY = "froskehopp_ghost_v1";
+    function loadBestTimes() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+      } catch {
+        return {};
+      }
+    }
+    function saveBestTime(levelId, timeSec) {
+      const data = loadBestTimes();
+      if (data[levelId] === undefined || timeSec < data[levelId]) {
+        data[levelId] = timeSec;
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch {}
+        return true;
+      }
+      return false;
+    }
+    function loadGhost(levelId) {
+      try {
+        const all = JSON.parse(localStorage.getItem(GHOST_KEY) || "{}");
+        return all[levelId] || null;
+      } catch {
+        return null;
+      }
+    }
+    function saveGhost(levelId, frames) {
+      try {
+        const all = JSON.parse(localStorage.getItem(GHOST_KEY) || "{}");
+        all[levelId] = frames;
+        localStorage.setItem(GHOST_KEY, JSON.stringify(all));
+      } catch {}
+    }
+    function getMedalForTime(level, timeSec) {
+      if (timeSec <= level.medals.gold) return { icon: "🥇", label: "Gull" };
+      if (timeSec <= level.medals.silver) return { icon: "🥈", label: "Sølv" };
+      if (timeSec <= level.medals.bronze) return { icon: "🥉", label: "Bronse" };
+      return { icon: "🐸", label: "Fullført" };
+    }
+
+    // =========================================================================
+    // HAND-PAINTED BACKGROUNDS & SPRITES (Donkey Kong Country-inspired biomes)
+    // =========================================================================
+    const bgImages = {
+      jungle: new Image(),
+      sunset: new Image(),
+      alpine: new Image(),
+    };
+    bgImages.jungle.src = "assets/bg_jungle.jpg";
+    bgImages.sunset.src = "assets/bg_sunset.jpg";
+    bgImages.alpine.src = "assets/bg_alpine.jpg";
+
+    const sprites = {
+      frog: new Image(),
+      frogJump: new Image(),
+      rock: new Image(),
+      pillarRock: new Image(),
+      mushroom: new Image(),
+      lily: new Image(),
+      ice: new Image(),
+    };
+    sprites.frog.src = "assets/sprite_frog.png";
+    sprites.frogJump.src = "assets/sprite_frog_jump.png";
+    sprites.rock.src = "assets/sprite_rock.png";
+    sprites.pillarRock.src = "assets/sprite_pillar_rock.png";
+    sprites.mushroom.src = "assets/sprite_mushroom.png";
+    sprites.lily.src = "assets/sprite_lily.png";
+    sprites.ice.src = "assets/sprite_ice.png";
+
+    function imgReady(im) {
+      return im && im.complete && im.naturalWidth > 0;
+    }
+
+    // Deterministic pseudo-random helper so every platform & prop is uniquely varied (never repetitive!)
+    function hash01(n) {
+      const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+      return s - Math.floor(s);
+    }
+
+    // =========================================================================
+    // GAME STATE
+    // =========================================================================
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+
+    const hudTimer = document.getElementById("hudTimer");
+    const hudSub = document.getElementById("hudSub");
+    const hudPowerups = document.getElementById("hudPowerups");
+    const hudLevelName = document.getElementById("hudLevelName");
+    const hudMedals = document.getElementById("hudMedals");
+    const hudBest = document.getElementById("hudBest");
+    const levelPills = document.getElementById("levelPills");
+
+    const finishModal = document.getElementById("finishModal");
+    const modalTitle = document.getElementById("modalTitle");
+    const modalMedal = document.getElementById("modalMedal");
+    const modalTime = document.getElementById("modalTime");
+    const modalMeta = document.getElementById("modalMeta");
+
+    let currentLevelIdx = 0;
+    let level = null;
+    let worldHeight = 576;
+    let levelWaterY = WATER_Y;
+    let platforms = [];
+    let flies = [];
+    let powerups = [];
+    let checkpoints = [];
+    let windZones = [];
+    let wasps = [];
+    let sceneryProps = [];
+    let particles = [];
+    let floatTexts = [];
+    let splashRings = [];
+    let tongueAnim = null; // { tx, ty, timer }
+
+    // Ghost replay state
+    let ghostEnabled = true;
+    let bestGhostFrames = null;
+    let currentGhostFrames = [];
+    let ghostRecordTimer = 0;
+
+    let keys = { left: false, right: false, space: false };
+    let spaceHeld = false;
+
+    let frog = {};
+    let cameraX = 0;
+    let cameraY = 0;
+    let shakeTime = 0;
+    let runTime = 0;
+    let timerRunning = false;
+    let levelFinished = false;
+    let bonusCollected = 0;
+    let worldClock = 0;
+
+    function renderLevelPills() {
+      const bests = loadBestTimes();
+      levelPills.innerHTML = "";
+      LEVELS.forEach((lvl, idx) => {
+        const btn = document.createElement("button");
+        btn.className = "level-btn" + (idx === currentLevelIdx ? " active" : "");
+        const best = bests[lvl.id];
+        const medal = best !== undefined ? getMedalForTime(lvl, best).icon : "";
+        btn.textContent = `Bane ${lvl.id} ${medal}`.trim();
+        btn.onclick = () => {
+          btn.blur();
+          loadLevel(idx);
+        };
+        levelPills.appendChild(btn);
+      });
+    }
+
+    function loadLevel(idx) {
+      currentLevelIdx = idx;
+      level = LEVELS[idx];
+      sfx.setTheme(level.theme);
+      worldHeight = level.worldHeight || 576;
+      levelWaterY = level.waterY || WATER_Y;
+      finishModal.classList.remove("show");
+      levelFinished = false;
+      timerRunning = false;
+      runTime = 0;
+      bonusCollected = 0;
+      particles = [];
+      floatTexts = [];
+      splashRings = [];
+      tongueAnim = null;
+
+      bestGhostFrames = loadGhost(level.id);
+      currentGhostFrames = [];
+      ghostRecordTimer = 0;
+
+      platforms = level.platforms.map((p) => ({
+        ...p,
+        baseX: p.x,
+        baseY: p.y,
+        prevX: p.x,
+        sinkState: "idle", // idle | shaking | sunk
+        sinkTimer: 0,
+        bounceAnim: 0,
+      }));
+
+      flies = level.flies.map((f, i) => ({
+        ...f,
+        baseY: f.y,
+        phase: i * 1.9,
+        collected: false,
+      }));
+
+      powerups = (level.powerups || []).map((pu, i) => ({
+        ...pu,
+        baseY: pu.y,
+        phase: i * 2.3 + 0.7,
+        collected: false,
+      }));
+
+      checkpoints = level.checkpoints.map((c) => ({ ...c, active: false }));
+      windZones = (level.windZones || []).map((w) => ({ ...w }));
+      wasps = (level.wasps || []).map((w) => ({ ...w, baseX: w.x, baseY: w.y, curX: w.x, curY: w.y, dir: 1 }));
+
+      // Build unique, non-repeating scenic props per platform (signposts, totems, rocks, bushes, hanging vines)
+      sceneryProps = [];
+      platforms.forEach((p, idx) => {
+        if (p.type !== "solid" && p.type !== "ice") return;
+        const seed = level.id * 97 + idx * 31 + p.x * 0.13;
+        // Wooden directional signpost near spawn on first platform
+        if (idx === 0) {
+          sceneryProps.push({
+            kind: "sign",
+            x: p.x + Math.min(p.w - 36, 155),
+            y: p.y,
+            dir: worldHeight > 900 ? "up" : "right",
+          });
+        }
+        // Ancient mossy stone totem / ruin pillar on select wider platforms
+        if (idx > 0 && p.w >= 175 && hash01(seed + 1) > 0.48) {
+          const tx = p.x + 26 + hash01(seed + 2) * (p.w - 58);
+          // Avoid placing right on top of a hazard or goal
+          const nearHazard = level.hazards.some((h) => Math.abs(tx - (h.x + h.w / 2)) < 55);
+          const nearGoal = Math.abs(tx - level.goal.x) < 65;
+          if (!nearHazard && !nearGoal) {
+            sceneryProps.push({
+              kind: p.type === "ice" ? "crystal" : "totem",
+              x: tx,
+              y: p.y,
+              h: 34 + Math.floor(hash01(seed + 3) * 28),
+              seed,
+            });
+          }
+        }
+        // Organic bushes / fern tufts / boulders along platform top
+        if (p.w >= 110 && hash01(seed + 4) > 0.3) {
+          const bx = p.x + 22 + hash01(seed + 5) * (p.w - 44);
+          const nearHazard = level.hazards.some((h) => Math.abs(bx - (h.x + h.w / 2)) < 48);
+          if (!nearHazard) {
+            sceneryProps.push({
+              kind: p.type === "ice" ? "snowrock" : (hash01(seed + 6) > 0.45 ? "bush" : "boulder"),
+              x: bx,
+              y: p.y,
+              size: 10 + hash01(seed + 7) * 10,
+              seed,
+            });
+          }
+        }
+        // Hanging jungle vines underneath elevated solid ledges
+        if (p.type === "solid" && p.h <= 60 && p.w >= 120) {
+          const count = 1 + Math.floor(hash01(seed + 8) * 3);
+          for (let v = 0; v < count; v++) {
+            sceneryProps.push({
+              kind: "vine",
+              x: p.x + 22 + hash01(seed + 10 + v) * (p.w - 44),
+              y: p.y + p.h - 2,
+              len: 32 + hash01(seed + 20 + v) * 48,
+              phase: hash01(seed + 30 + v) * 6.28,
+            });
+          }
+        }
+      });
+
+      frog = {
+        x: level.spawn.x,
+        y: level.spawn.y,
+        vx: 0,
+        vy: 0,
+        w: 32,
+        h: 26,
+        facing: 1,
+        onGround: false,
+        groundPlat: null,
+        onWall: 0, // -1 = wall on left, +1 = wall on right, 0 = none
+        wallCooldown: 0,
+        coyote: 0,
+        airTime: 0,
+        charging: false,
+        chargeTime: 0,
+        squash: 0,
+        stretch: 0,
+        blinkTimer: 2.0,
+        spawnX: level.spawn.x,
+        spawnY: level.spawn.y,
+        boostTimer: 0,
+        hasDoubleJump: false,
+        hasShield: false,
+        deadTimer: 0,
+      };
+
+      cameraX = Math.max(0, Math.min(level.worldWidth - canvas.width, frog.x - canvas.width * 0.34));
+      cameraY = Math.max(0, Math.min(worldHeight - canvas.height, frog.y - canvas.height * 0.62));
+      updateHUDStatic();
+      updatePowerupHUD();
+      renderLevelPills();
+    }
+
+    function updatePowerupHUD() {
+      const items = [];
+      if (frog.boostTimer > 0) items.push(`⚡ Turbo ${frog.boostTimer.toFixed(1)}s`);
+      if (frog.hasDoubleJump) items.push(`🪶 Dobbelthopp`);
+      if (frog.hasShield) items.push(`🫧 Skjold`);
+      hudPowerups.textContent = items.join("  ·  ");
+    }
+
+    function updateHUDStatic() {
+      hudLevelName.textContent = level.name;
+      hudSub.textContent = level.hint;
+      hudMedals.innerHTML = `
+        <span style="color:var(--gold)">🥇 ${level.medals.gold.toFixed(1)}s</span>
+        <span style="color:var(--silver)">🥈 ${level.medals.silver.toFixed(1)}s</span>
+        <span style="color:var(--bronze)">🥉 ${level.medals.bronze.toFixed(1)}s</span>
+      `;
+      const best = loadBestTimes()[level.id];
+      hudBest.textContent = best !== undefined ? `Beste tid: ${best.toFixed(2)} s` : "Beste tid: —";
+      hudTimer.textContent = "0.00 s";
+    }
+
+    function spawnParticles(x, y, color, count = 10, speed = 180) {
+      for (let i = 0; i < count; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = (0.3 + Math.random() * 0.8) * speed;
+        particles.push({
+          x,
+          y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 60,
+          life: 0.35 + Math.random() * 0.35,
+          maxLife: 0.7,
+          size: 3 + Math.random() * 4,
+          color,
+        });
+      }
+    }
+
+    function addFloatText(x, y, text, color = "#ffd84d") {
+      floatTexts.push({ x, y, text, color, life: 0.95 });
+    }
+
+    function triggerJump() {
+      const ratio = Math.min(1, frog.chargeTime / MAX_CHARGE_TIME);
+      const boostMult = frog.boostTimer > 0 ? 1.18 : 1.0;
+      const speed = (MIN_JUMP_SPEED + (MAX_JUMP_SPEED - MIN_JUMP_SPEED) * ratio) * boostMult;
+      const fromWall = frog.onWall !== 0;
+      const angle = fromWall ? WALL_LAUNCH_ANGLE : LAUNCH_ANGLE;
+      const dir = fromWall ? -frog.onWall : frog.facing;
+      frog.facing = dir;
+      frog.vx = Math.cos(angle) * speed * dir;
+      frog.vy = -Math.sin(angle) * speed;
+      frog.onGround = false;
+      frog.groundPlat = null;
+      frog.airTime = 0;
+      if (fromWall) {
+        frog.onWall = 0;
+        frog.wallCooldown = 0.09;
+      }
+      frog.coyote = 0;
+      frog.charging = false;
+      frog.chargeTime = 0;
+      frog.stretch = 0.35;
+      if (!timerRunning && !levelFinished) timerRunning = true;
+      sfx.jump(ratio);
+      spawnParticles(frog.x, frog.y + frog.h / 2, frog.boostTimer > 0 ? "#5ce1ff" : "#b6f7c8", 8, 120);
+    }
+
+    function triggerDoubleJump() {
+      frog.hasDoubleJump = false;
+      frog.vy = -700;
+      frog.vx = frog.vx * 0.5 + frog.facing * 260;
+      frog.stretch = 0.4;
+      sfx.doubleJump();
+      spawnParticles(frog.x, frog.y + 8, "#ffe89e", 14, 170);
+      addFloatText(frog.x, frog.y - 20, "🪶 Lufthopp!", "#ffe89e");
+      updatePowerupHUD();
+    }
+
+    function hitHazardOrWater(reasonColor = "#68d8ff") {
+      if (frog.hasShield) {
+        frog.hasShield = false;
+        frog.vy = -820;
+        frog.vx = frog.facing * 180;
+        frog.y = Math.min(frog.y, levelWaterY - 24);
+        frog.onGround = false;
+        frog.onWall = 0;
+        frog.charging = false;
+        frog.chargeTime = 0;
+        shakeTime = 0.14;
+        sfx.shieldPop();
+        spawnParticles(frog.x, frog.y, "#80e8ff", 20, 230);
+        addFloatText(frog.x, frog.y - 26, "🫧 Reddet!", "#80e8ff");
+        updatePowerupHUD();
+        return;
+      }
+      respawnAtCheckpoint(reasonColor);
+    }
+
+    function respawnAtCheckpoint(reasonColor = "#68d8ff") {
+      sfx.splash();
+      shakeTime = 0.18;
+      spawnParticles(frog.x, frog.y, reasonColor, 18, 220);
+      if (frog.y >= levelWaterY - 20) {
+        splashRings.push({ x: frog.x, y: levelWaterY, r: 8, maxR: 54, life: 0.55 });
+      }
+      frog.x = frog.spawnX;
+      frog.y = frog.spawnY - 12;
+      frog.vx = 0;
+      frog.vy = 0;
+      frog.charging = false;
+      frog.chargeTime = 0;
+      frog.onGround = false;
+      frog.groundPlat = null;
+      frog.onWall = 0;
+      frog.wallCooldown = 0;
+      // Restore sunk lilies so player is never stuck
+      platforms.forEach((p) => {
+        if (p.type === "lily") {
+          p.sinkState = "idle";
+          p.sinkTimer = 0;
+          p.y = p.baseY;
+        }
+      });
+    }
+
+    function finishLevel() {
+      if (levelFinished) return;
+      levelFinished = true;
+      timerRunning = false;
+      sfx.win();
+      spawnParticles(level.goal.x, level.goal.y - 30, "#ffd84d", 28, 280);
+      spawnParticles(level.goal.x, level.goal.y - 30, "#5ee68a", 24, 260);
+
+      const finalTime = Math.max(0.01, runTime);
+      const isNewRecord = saveBestTime(level.id, finalTime);
+      if (isNewRecord && currentGhostFrames.length > 1) {
+        currentGhostFrames.push([
+          Math.round(runTime * 100) / 100,
+          Math.round(frog.x),
+          Math.round(frog.y),
+          frog.facing,
+          frog.onWall,
+        ]);
+        saveGhost(level.id, currentGhostFrames);
+        bestGhostFrames = currentGhostFrames;
+      }
+      const medal = getMedalForTime(level, finalTime);
+
+      modalTitle.textContent = isNewRecord ? "Ny personlig rekord! 🎉" : "Løype fullført!";
+      modalMedal.textContent = medal.icon;
+      modalTime.textContent = `${finalTime.toFixed(2)} s`;
+      modalMeta.innerHTML = `
+        <strong>${medal.label}</strong> på ${level.name}<br/>
+        Flue-bonus fanget: <strong>${bonusCollected} / ${level.flies.length}</strong> (-${(bonusCollected * 0.5).toFixed(2)} s)
+      `;
+      document.getElementById("modalNext").style.display =
+        currentLevelIdx < LEVELS.length - 1 ? "inline-block" : "none";
+
+      updateHUDStatic();
+      renderLevelPills();
+      setTimeout(() => finishModal.classList.add("show"), 320);
+    }
+
+    // =========================================================================
+    // INPUT HANDLING (Keyboard + Mouse/Touch on Canvas)
+    // =========================================================================
+    window.addEventListener("keydown", (e) => {
+      if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) {
+        e.preventDefault();
+      }
+      if (e.code === "ArrowLeft" || e.code === "KeyA") {
+        keys.left = true;
+        frog.facing = -1;
+      }
+      if (e.code === "ArrowRight" || e.code === "KeyD") {
+        keys.right = true;
+        frog.facing = 1;
+      }
+      if (e.code === "Space") {
+        sfx.init();
+        if (!spaceHeld) {
+          spaceHeld = true;
+          if (!levelFinished && !frog.onGround && frog.onWall === 0 && frog.coyote <= 0 && frog.hasDoubleJump && frog.airTime > 0.1) {
+            triggerDoubleJump();
+          } else {
+            keys.space = true;
+          }
+        }
+      }
+      if (e.code === "ArrowDown" || e.code === "KeyS") {
+        if (frog.onWall !== 0) {
+          frog.onWall = 0;
+          frog.wallCooldown = 0.15;
+          frog.charging = false;
+          frog.chargeTime = 0;
+        }
+      }
+      if (e.code === "KeyR") {
+        loadLevel(currentLevelIdx);
+      }
+      if (e.code === "KeyM") {
+        toggleMute();
+      }
+      if (e.code === "KeyG") {
+        toggleGhost();
+      }
+      if (e.code === "Enter" && levelFinished) {
+        if (currentLevelIdx < LEVELS.length - 1) loadLevel(currentLevelIdx + 1);
+        else loadLevel(0);
+      }
+    });
+
+    window.addEventListener("keyup", (e) => {
+      if (e.code === "ArrowLeft" || e.code === "KeyA") keys.left = false;
+      if (e.code === "ArrowRight" || e.code === "KeyD") keys.right = false;
+      if (e.code === "Space") {
+        spaceHeld = false;
+        keys.space = false;
+        if (frog.charging && !levelFinished) {
+          triggerJump();
+        }
+      }
+    });
+
+    // Pointer support on canvas for charging jump with mouse/touch
+    canvas.addEventListener("pointerdown", (e) => {
+      sfx.init();
+      const rect = canvas.getBoundingClientRect();
+      const clickX = ((e.clientX - rect.left) / rect.width) * canvas.width + cameraX;
+      frog.facing = clickX >= frog.x ? 1 : -1;
+      spaceHeld = true;
+      if (!levelFinished && !frog.onGround && frog.onWall === 0 && frog.coyote <= 0 && frog.hasDoubleJump && frog.airTime > 0.1) {
+        triggerDoubleJump();
+      } else {
+        keys.space = true;
+      }
+    });
+    window.addEventListener("pointerup", () => {
+      if (spaceHeld) {
+        spaceHeld = false;
+        keys.space = false;
+        if (frog.charging && !levelFinished) triggerJump();
+      }
+    });
+
+    function toggleMute() {
+      sfx.muted = !sfx.muted;
+      document.getElementById("btnMute").textContent = sfx.muted ? "🔇 Dempet" : "🔊 Lyd";
+    }
+    function toggleMusic() {
+      sfx.init();
+      sfx.musicOn = !sfx.musicOn;
+      document.getElementById("btnMusic").textContent = sfx.musicOn ? "🎵 Musikk" : "🎵 Av";
+    }
+    function toggleGhost() {
+      ghostEnabled = !ghostEnabled;
+      document.getElementById("btnGhost").textContent = ghostEnabled ? "👻 Spøkelse" : "👻 Skjult";
+    }
+
+    document.getElementById("btnGhost").onclick = (e) => { e.target.blur(); toggleGhost(); };
+    document.getElementById("btnMusic").onclick = (e) => { e.target.blur(); toggleMusic(); };
+    document.getElementById("btnRestart").onclick = (e) => { e.target.blur(); loadLevel(currentLevelIdx); };
+    document.getElementById("btnMute").onclick = (e) => { e.target.blur(); toggleMute(); };
+    document.getElementById("modalRetry").onclick = () => loadLevel(currentLevelIdx);
+    document.getElementById("modalNext").onclick = () => loadLevel((currentLevelIdx + 1) % LEVELS.length);
+
+    // =========================================================================
+    // UPDATE LOOP
+    // =========================================================================
+    function update(dt) {
+      worldClock += dt;
+      if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
+
+      // Update platforms (moving driftwood, sinking lilies, bounce anim)
+      for (const p of platforms) {
+        p.prevX = p.x;
+        if (p.type === "moving") {
+          p.x = p.baseX + Math.sin(worldClock * p.speed + p.phase) * p.rangeX;
+        }
+        if (p.type === "lily") {
+          if (p.sinkState === "shaking") {
+            p.sinkTimer += dt;
+            p.y = p.baseY + (p.sinkTimer / 0.72) * 14;
+            if (p.sinkTimer >= 0.72) {
+              p.sinkState = "sunk";
+              p.sinkTimer = 0;
+              spawnParticles(p.x + p.w / 2, p.y, "#74e8ff", 10, 120);
+            }
+          } else if (p.sinkState === "sunk") {
+            p.sinkTimer += dt;
+            p.y = p.baseY + 120;
+            if (p.sinkTimer >= 2.1) {
+              p.sinkState = "idle";
+              p.sinkTimer = 0;
+              p.y = p.baseY;
+            }
+          }
+        }
+        if (p.bounceAnim > 0) p.bounceAnim = Math.max(0, p.bounceAnim - dt * 5);
+      }
+
+      if (!levelFinished) {
+        if (timerRunning) {
+          runTime += dt;
+          hudTimer.textContent = `${Math.max(0, runTime).toFixed(2)} s`;
+          // Record ghost frame every 0.05s
+          ghostRecordTimer += dt;
+          if (ghostRecordTimer >= 0.05) {
+            ghostRecordTimer -= 0.05;
+            currentGhostFrames.push([
+              Math.round(runTime * 100) / 100,
+              Math.round(frog.x),
+              Math.round(frog.y),
+              frog.facing,
+              frog.onWall,
+            ]);
+          }
+        }
+
+        // Carry frog along moving platform
+        if (frog.onGround && frog.groundPlat && frog.groundPlat.type === "moving") {
+          frog.x += frog.groundPlat.x - frog.groundPlat.prevX;
+        }
+
+        // Powerup timers & airTime
+        if (frog.boostTimer > 0) {
+          frog.boostTimer = Math.max(0, frog.boostTimer - dt);
+          updatePowerupHUD();
+        }
+        if (frog.onGround || frog.onWall !== 0) frog.airTime = 0;
+        else frog.airTime += dt;
+
+        // Wall cooldown
+        if (frog.wallCooldown > 0) frog.wallCooldown = Math.max(0, frog.wallCooldown - dt);
+
+        // Coyote time
+        if (frog.onGround) {
+          frog.coyote = COYOTE_TIME;
+        } else {
+          frog.coyote = Math.max(0, frog.coyote - dt);
+        }
+
+        // Input buffering: if space is held and frog can jump (ground, coyote, or stuck on wall)
+        const canCharge = frog.onGround || frog.coyote > 0 || frog.onWall !== 0;
+        const chargeRate = frog.boostTimer > 0 ? 1.9 : 1.0;
+        if (keys.space && canCharge) {
+          if (!frog.charging) {
+            frog.charging = true;
+            frog.chargeTime = 0;
+            if (!timerRunning) timerRunning = true;
+          }
+          frog.chargeTime = Math.min(MAX_CHARGE_TIME, frog.chargeTime + dt * chargeRate);
+          frog.vx *= Math.pow(0.0005, dt); // plant feet while charging
+          frog.squash = (frog.chargeTime / MAX_CHARGE_TIME) * 0.45;
+        } else if (!keys.space && frog.charging) {
+          triggerJump();
+        } else {
+          frog.squash = Math.max(0, frog.squash - dt * 4);
+        }
+
+        // Facing & subtle air nudge + ice sliding friction
+        const onIce = frog.onGround && frog.groundPlat && frog.groundPlat.type === "ice";
+        if (frog.onWall !== 0) {
+          frog.facing = -frog.onWall;
+          frog.vx = 0;
+          frog.vy = 0;
+        } else {
+          if (keys.left) frog.facing = -1;
+          if (keys.right) frog.facing = 1;
+          if (!frog.onGround) {
+            if (keys.left) frog.vx -= AIR_NUDGE * dt;
+            if (keys.right) frog.vx += AIR_NUDGE * dt;
+          } else if (onIce) {
+            // Slippery ice: slow glide friction!
+            frog.vx *= Math.pow(0.28, dt);
+          } else if (!frog.charging) {
+            frog.vx *= Math.pow(0.0002, dt);
+          }
+        }
+
+        // Wind updraft zones
+        if (frog.onWall === 0) {
+          for (const wz of windZones) {
+            if (
+              frog.x > wz.x &&
+              frog.x < wz.x + wz.w &&
+              frog.y > wz.y &&
+              frog.y < wz.y + wz.h
+            ) {
+              frog.vy = Math.max(-540, frog.vy - wz.strength * dt);
+              frog.onGround = false;
+            }
+          }
+        }
+
+        // Apply gravity & move (paused while stuck to a wall)
+        const prevLeft = frog.x - frog.w * 0.42;
+        const prevRight = frog.x + frog.w * 0.42;
+        const prevTop = frog.y - frog.h / 2;
+        const prevBottom = frog.y + frog.h / 2;
+
+        if (frog.onWall === 0) {
+          frog.vy += GRAVITY * dt;
+          frog.x += frog.vx * dt;
+          frog.y += frog.vy * dt;
+        }
+        frog.stretch = Math.max(0, frog.stretch - dt * 2.5);
+
+        // Keep inside left/right world bounds
+        if (frog.x < 22) { frog.x = 22; frog.vx = Math.abs(frog.vx) * 0.3; }
+        if (frog.x > level.worldWidth - 22) { frog.x = level.worldWidth - 22; frog.vx = -Math.abs(frog.vx) * 0.3; }
+
+        // Platform collisions (top landing + wall stick + underside bump)
+        const wasOnGround = frog.onGround;
+        if (frog.onWall === 0) {
+          frog.onGround = false;
+          frog.groundPlat = null;
+        }
+
+        for (const p of platforms) {
+          if (p.type === "lily" && p.sinkState === "sunk") continue;
+          const frogLeft = frog.x - frog.w * 0.42;
+          const frogRight = frog.x + frog.w * 0.42;
+          const frogTop = frog.y - frog.h / 2;
+          const frogBottom = frog.y + frog.h / 2;
+
+          // 1. Top landing
+          if (frog.onWall === 0 && frogRight > p.x && frogLeft < p.x + p.w) {
+            if (frog.vy >= 0 && prevBottom <= p.y + 14 && frogBottom >= p.y) {
+              frog.y = p.y - frog.h / 2;
+              if (p.type === "bounce") {
+                frog.vy = -900;
+                frog.vx = frog.vx * 0.85 + frog.facing * 120;
+                p.bounceAnim = 1.0;
+                frog.stretch = 0.45;
+                sfx.bounce();
+                spawnParticles(frog.x, p.y, "#ff6b6b", 12, 200);
+              } else {
+                if (!wasOnGround && frog.vy > 180) {
+                  sfx.land();
+                  frog.squash = 0.28;
+                  spawnParticles(frog.x, p.y, "#a7f0be", 6, 90);
+                }
+                frog.vy = 0;
+                frog.onGround = true;
+                frog.groundPlat = p;
+                if (p.type === "lily" && p.sinkState === "idle") {
+                  p.sinkState = "shaking";
+                  p.sinkTimer = 0;
+                }
+              }
+              continue;
+            }
+            // Underside ceiling bump for solid blocks
+            if (p.type === "solid" && frog.vy < 0 && prevTop >= p.y + p.h - 14 && frogTop <= p.y + p.h) {
+              frog.y = p.y + p.h + frog.h / 2;
+              frog.vy = 40;
+              continue;
+            }
+          }
+
+          // 2. Wall sticking on sides of solid/ice platforms!
+          if (
+            (p.type === "solid" || p.type === "ice") &&
+            !frog.onGround &&
+            frog.onWall === 0 &&
+            frog.wallCooldown <= 0 &&
+            frogBottom > p.y + 14 &&
+            frogTop < p.y + p.h - 4
+          ) {
+            // Hitting left wall of platform (wall is to frog's right -> onWall = +1)
+            if (frog.vx > 0 && prevRight <= p.x + 14 && frogRight >= p.x) {
+              frog.x = p.x - frog.w * 0.42;
+              frog.vx = 0;
+              frog.vy = 0;
+              frog.onWall = 1;
+              frog.facing = -1;
+              frog.squash = 0.22;
+              sfx.wallStick();
+              spawnParticles(p.x, frog.y, "#a7f0be", 6, 80);
+            }
+            // Hitting right wall of platform (wall is to frog's left -> onWall = -1)
+            else if (frog.vx < 0 && prevLeft >= p.x + p.w - 14 && frogLeft <= p.x + p.w) {
+              frog.x = p.x + p.w + frog.w * 0.42;
+              frog.vx = 0;
+              frog.vy = 0;
+              frog.onWall = -1;
+              frog.facing = 1;
+              frog.squash = 0.22;
+              sfx.wallStick();
+              spawnParticles(p.x + p.w, frog.y, "#a7f0be", 6, 80);
+            }
+          }
+        }
+
+        // Hazards (flush ground spikes — only trigger when touching the spike surface)
+        for (const h of level.hazards) {
+          if (
+            frog.x + frog.w * 0.32 > h.x + 2 &&
+            frog.x - frog.w * 0.32 < h.x + h.w - 2 &&
+            frog.y + frog.h * 0.5 >= h.y - 1 &&
+            frog.y - frog.h * 0.35 < h.y + h.h
+          ) {
+            hitHazardOrWater("#ff7070");
+            break;
+          }
+        }
+
+        // Water fall
+        if (frog.y > levelWaterY + 12) {
+          hitHazardOrWater("#68d8ff");
+        }
+
+        // Patrolling wasps
+        for (const w of wasps) {
+          const prevX = w.curX;
+          w.curX = w.baseX + Math.sin(worldClock * w.speed + w.phase) * w.rangeX;
+          w.curY = w.baseY + Math.sin(worldClock * 7.5 + w.phase) * 7;
+          w.dir = w.curX >= prevX ? 1 : -1;
+          if (Math.hypot(frog.x - w.curX, frog.y - w.curY) < 28) {
+            hitHazardOrWater("#ffd84d");
+            break;
+          }
+        }
+
+        // Checkpoints
+        for (const cp of checkpoints) {
+          if (!cp.active && Math.hypot(frog.x - cp.x, frog.y - (cp.y - 25)) < 48) {
+            cp.active = true;
+            frog.spawnX = cp.x;
+            frog.spawnY = cp.y - 20;
+            sfx.checkpoint();
+            spawnParticles(cp.x, cp.y - 36, "#ffd84d", 14, 150);
+            addFloatText(cp.x, cp.y - 54, "Checkpoint!", "#7affb2");
+          }
+        }
+
+        // Bonus flies (-0.50s) — Frog snaps out its pink tongue automatically within 105px!
+        for (const f of flies) {
+          f.y = f.baseY + Math.sin(worldClock * 4.5 + f.phase) * 8;
+          if (!f.collected && Math.hypot(frog.x - f.x, frog.y - f.y) < 105) {
+            f.collected = true;
+            bonusCollected++;
+            runTime = Math.max(0, runTime - 0.5);
+            tongueAnim = { tx: f.x, ty: f.y, timer: 0.14 };
+            sfx.tongue();
+            sfx.fly();
+            spawnParticles(f.x, f.y, "#ffe45e", 14, 170);
+            addFloatText(f.x, f.y - 16, "-0.50 s!", "#ffe45e");
+          }
+        }
+
+        // Special Powerups (boost, doubleJump, shield)
+        for (const pu of powerups) {
+          pu.y = pu.baseY + Math.sin(worldClock * 3.6 + pu.phase) * 7;
+          if (!pu.collected && Math.hypot(frog.x - pu.x, frog.y - pu.y) < 36) {
+            pu.collected = true;
+            sfx.powerup();
+            if (pu.type === "boost") {
+              frog.boostTimer = 5.5;
+              spawnParticles(pu.x, pu.y, "#5ce1ff", 18, 200);
+              addFloatText(pu.x, pu.y - 18, "⚡ TURBO!", "#5ce1ff");
+            } else if (pu.type === "doubleJump") {
+              frog.hasDoubleJump = true;
+              spawnParticles(pu.x, pu.y, "#ffe89e", 18, 200);
+              addFloatText(pu.x, pu.y - 18, "🪶 DOBBELTHOPP!", "#ffe89e");
+            } else if (pu.type === "shield") {
+              frog.hasShield = true;
+              spawnParticles(pu.x, pu.y, "#80f0ff", 18, 200);
+              addFloatText(pu.x, pu.y - 18, "🫧 SKJOLD!", "#80f0ff");
+            }
+            updatePowerupHUD();
+          }
+        }
+
+        // Goal check
+        if (Math.hypot(frog.x - level.goal.x, frog.y - (level.goal.y - 28)) < 54) {
+          finishLevel();
+        }
+      }
+
+      // Blink timer
+      frog.blinkTimer -= dt;
+      if (frog.blinkTimer < -0.12) frog.blinkTimer = 2.2 + Math.random() * 2.5;
+
+      // Smooth 2D camera follow (horizontal + vertical for climbing courses!)
+      const targetCamX = Math.max(0, Math.min(level.worldWidth - canvas.width, frog.x - canvas.width * 0.38));
+      const targetCamY = Math.max(0, Math.min(worldHeight - canvas.height, frog.y - canvas.height * 0.56));
+      cameraX += (targetCamX - cameraX) * Math.min(1, dt * 7.5);
+      cameraY += (targetCamY - cameraY) * Math.min(1, dt * 6.5);
+
+      // Update tongue animation & splash rings
+      if (tongueAnim) {
+        tongueAnim.timer -= dt;
+        if (tongueAnim.timer <= 0) tongueAnim = null;
+      }
+      for (let i = splashRings.length - 1; i >= 0; i--) {
+        const sr = splashRings[i];
+        sr.life -= dt;
+        sr.r += (sr.maxR - sr.r) * Math.min(1, dt * 6);
+        if (sr.life <= 0) splashRings.splice(i, 1);
+      }
+
+      // Update particles & floating texts
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.vy += 450 * dt;
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.life -= dt;
+        if (pt.life <= 0) particles.splice(i, 1);
+      }
+      for (let i = floatTexts.length - 1; i >= 0; i--) {
+        const ft = floatTexts[i];
+        ft.y -= 42 * dt;
+        ft.life -= dt;
+        if (ft.life <= 0) floatTexts.splice(i, 1);
+      }
+    }
+
+    // =========================================================================
+    // RENDERING
+    // =========================================================================
+    function drawBackground() {
+      const theme = level.theme || "pond";
+      const img =
+        theme === "sunset" ? bgImages.sunset :
+        (theme === "alpine" || theme === "sky") ? bgImages.alpine :
+        bgImages.jungle;
+
+      // 1. Hand-painted DKC-inspired background with smooth non-repeating panoramic pan
+      if (img && img.complete && img.naturalWidth > 0) {
+        const overscanX = 240;
+        const overscanY = 120;
+        const drawW = canvas.width + overscanX;
+        const drawH = canvas.height + overscanY;
+        const progressX = level.worldWidth > canvas.width
+          ? Math.max(0, Math.min(1, cameraX / (level.worldWidth - canvas.width)))
+          : 0.5;
+        const progressY = worldHeight > canvas.height
+          ? Math.max(0, Math.min(1, cameraY / (worldHeight - canvas.height)))
+          : 0.5;
+
+        const dx = -progressX * overscanX;
+        const dy = -progressY * overscanY;
+        ctx.drawImage(img, dx, dy, drawW, drawH);
+
+        // Subtle biome tint + contrast wash so foreground gameplay pops crisply
+        const tints = {
+          pond:   "rgba(10, 28, 24, 0.22)",
+          forest: "rgba(6, 32, 22, 0.34)",
+          sunset: "rgba(26, 10, 24, 0.22)",
+          sky:    "rgba(8, 18, 42, 0.36)",
+          alpine: "rgba(10, 24, 40, 0.22)",
+        };
+        ctx.fillStyle = tints[theme] || "rgba(10, 24, 24, 0.25)";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      } else {
+        // Fallback gradient while image loads
+        const sky = ctx.createLinearGradient(0, 0, 0, canvas.height);
+        sky.addColorStop(0, "#12343b");
+        sky.addColorStop(1, "#2a695c");
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      }
+
+      // 2. Subtle animated atmospheric motes (golden fireflies / jungle pollen / snowflakes)
+      for (let i = 0; i < 22; i++) {
+        const mx = ((hash01(i * 3.1) * 1400 - cameraX * 0.28 + worldClock * (theme === "alpine" ? 20 : 10) * (i % 2 ? 1 : -0.6)) % (canvas.width + 40) + canvas.width + 40) % (canvas.width + 40) - 20;
+        const my = ((hash01(i * 7.7) * 700 - cameraY * 0.22 + (theme === "alpine" ? worldClock * 38 : Math.sin(worldClock * 1.6 + i) * 16)) % (canvas.height + 40) + canvas.height + 40) % (canvas.height + 40) - 20;
+        const pulse = 0.35 + 0.45 * Math.sin(worldClock * 3.0 + i * 1.9);
+        ctx.fillStyle = theme === "alpine"
+          ? `rgba(235, 250, 255, ${pulse * 0.78})`
+          : `rgba(255, 240, 150, ${pulse * 0.72})`;
+        ctx.beginPath();
+        ctx.arc(mx, my, theme === "alpine" ? 2.1 : 2.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    function drawSceneryProps() {
+      for (const prop of sceneryProps) {
+        if (prop.kind === "sign") {
+          // Charming wooden DKC directional arrow signpost
+          ctx.fillStyle = "#5e3c23";
+          ctx.fillRect(prop.x - 3, prop.y - 38, 6, 38);
+          ctx.fillStyle = "#a36c3d";
+          ctx.beginPath();
+          if (prop.dir === "up") {
+            ctx.moveTo(prop.x - 10, prop.y - 26);
+            ctx.lineTo(prop.x + 10, prop.y - 26);
+            ctx.lineTo(prop.x + 10, prop.y - 42);
+            ctx.lineTo(prop.x, prop.y - 54);
+            ctx.lineTo(prop.x - 10, prop.y - 42);
+          } else {
+            ctx.moveTo(prop.x - 12, prop.y - 36);
+            ctx.lineTo(prop.x + 14, prop.y - 36);
+            ctx.lineTo(prop.x + 24, prop.y - 28);
+            ctx.lineTo(prop.x + 14, prop.y - 20);
+            ctx.lineTo(prop.x - 12, prop.y - 20);
+          }
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = "#4d2e18";
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        } else if (prop.kind === "totem") {
+          // Ancient carved mossy jungle stone pillar
+          const w = 22;
+          ctx.fillStyle = "#525e57";
+          ctx.beginPath();
+          ctx.roundRect(prop.x - w / 2, prop.y - prop.h, w, prop.h, [4, 4, 0, 0]);
+          ctx.fill();
+          // Carved runes / glowing accent
+          ctx.fillStyle = "rgba(110, 235, 165, 0.35)";
+          ctx.fillRect(prop.x - 5, prop.y - prop.h + 10, 10, 3);
+          ctx.fillRect(prop.x - 4, prop.y - prop.h + 18, 8, 3);
+          // Moss cap on top of stone
+          ctx.fillStyle = "#3cb863";
+          ctx.beginPath();
+          ctx.roundRect(prop.x - w / 2 - 2, prop.y - prop.h - 2, w + 4, 8, 4);
+          ctx.fill();
+        } else if (prop.kind === "crystal") {
+          // Glowing alpine ice crystal cluster
+          ctx.fillStyle = "rgba(135, 228, 255, 0.72)";
+          ctx.beginPath();
+          ctx.moveTo(prop.x - 9, prop.y);
+          ctx.lineTo(prop.x - 3, prop.y - prop.h * 0.75);
+          ctx.lineTo(prop.x + 4, prop.y);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = "rgba(195, 245, 255, 0.85)";
+          ctx.beginPath();
+          ctx.moveTo(prop.x - 2, prop.y);
+          ctx.lineTo(prop.x + 6, prop.y - prop.h * 0.55);
+          ctx.lineTo(prop.x + 12, prop.y);
+          ctx.closePath();
+          ctx.fill();
+        } else if (prop.kind === "bush") {
+          ctx.fillStyle = "#1e7a43";
+          ctx.beginPath();
+          ctx.arc(prop.x, prop.y - prop.size * 0.55, prop.size * 0.85, Math.PI, 0);
+          ctx.arc(prop.x - prop.size * 0.6, prop.y - prop.size * 0.35, prop.size * 0.55, Math.PI, 0);
+          ctx.arc(prop.x + prop.size * 0.6, prop.y - prop.size * 0.35, prop.size * 0.6, Math.PI, 0);
+          ctx.fill();
+          ctx.fillStyle = "#3ec96b";
+          ctx.beginPath();
+          ctx.arc(prop.x - 2, prop.y - prop.size * 0.65, prop.size * 0.5, Math.PI, 0);
+          ctx.fill();
+        } else if (prop.kind === "boulder" || prop.kind === "snowrock") {
+          ctx.fillStyle = prop.kind === "snowrock" ? "#6d99b8" : "#5e635f";
+          ctx.beginPath();
+          ctx.ellipse(prop.x, prop.y - prop.size * 0.4, prop.size * 0.9, prop.size * 0.55, 0, Math.PI, 0);
+          ctx.fill();
+          ctx.fillStyle = prop.kind === "snowrock" ? "#e2f8ff" : "#808782";
+          ctx.beginPath();
+          ctx.ellipse(prop.x - prop.size * 0.2, prop.y - prop.size * 0.52, prop.size * 0.45, prop.size * 0.24, -0.2, Math.PI, 0);
+          ctx.fill();
+        } else if (prop.kind === "vine") {
+          const sway = Math.sin(worldClock * 1.9 + prop.phase) * 9;
+          ctx.strokeStyle = "#2b8f4c";
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(prop.x, prop.y);
+          ctx.quadraticCurveTo(prop.x + sway * 0.5, prop.y + prop.len * 0.5, prop.x + sway, prop.y + prop.len);
+          ctx.stroke();
+          // Tiny leaves along the hanging vine
+          ctx.fillStyle = "#48cc6e";
+          ctx.beginPath();
+          ctx.ellipse(prop.x + sway * 0.45 + 4, prop.y + prop.len * 0.45, 5, 2.5, 0.5, 0, Math.PI * 2);
+          ctx.ellipse(prop.x + sway * 0.85 - 4, prop.y + prop.len * 0.8, 4.5, 2.2, -0.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+
+    function drawForegroundSilhouettes() {
+      // Subtle, organic corner framing leaves (non-repeating!)
+      const theme = level.theme || "pond";
+      const fgColors = {
+        pond: "#061814",
+        forest: "#04120d",
+        sunset: "#100614",
+        sky: "#05111c",
+        alpine: "#061421",
+      };
+      ctx.save();
+      ctx.fillStyle = fgColors[theme] || "#061814";
+      ctx.globalAlpha = 0.52;
+      const swayL = Math.sin(worldClock * 1.4) * 5;
+      const swayR = Math.cos(worldClock * 1.3) * 5;
+      // Soft left & right corner fronds only (no repetitive grid!)
+      ctx.beginPath();
+      ctx.moveTo(-10, canvas.height + 10);
+      ctx.quadraticCurveTo(38 + swayL, canvas.height - 58, 92 + swayL, canvas.height - 26);
+      ctx.quadraticCurveTo(42, canvas.height - 8, 12, canvas.height + 10);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(canvas.width + 10, canvas.height + 10);
+      ctx.quadraticCurveTo(canvas.width - 42 + swayR, canvas.height - 62, canvas.width - 96 + swayR, canvas.height - 22);
+      ctx.quadraticCurveTo(canvas.width - 44, canvas.height - 6, canvas.width - 14, canvas.height + 10);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawWater() {
+      const screenWaterY = levelWaterY - cameraY;
+      if (screenWaterY > canvas.height + 20) return;
+
+      const grad = ctx.createLinearGradient(0, screenWaterY, 0, canvas.height);
+      grad.addColorStop(0, "rgba(46, 186, 208, 0.74)");
+      grad.addColorStop(0.45, "rgba(22, 108, 134, 0.88)");
+      grad.addColorStop(1, "rgba(8, 42, 58, 0.96)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, screenWaterY, canvas.width, Math.max(0, canvas.height - screenWaterY));
+
+      // Shimmering water surface sparkles
+      ctx.fillStyle = "rgba(220, 252, 255, 0.35)";
+      for (let i = 0; i < 14; i++) {
+        const sx = ((i * 110 - cameraX * 0.85 + Math.sin(worldClock * 2 + i) * 16) % (canvas.width + 60) + canvas.width + 60) % (canvas.width + 60) - 30;
+        const sy = screenWaterY + 10 + (i % 3) * 10;
+        ctx.fillRect(sx, sy, 22 + (i % 3) * 10, 2.5);
+      }
+
+      // Animated bright water crest wave
+      ctx.strokeStyle = "rgba(195, 250, 255, 0.72)";
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      for (let x = 0; x <= canvas.width; x += 14) {
+        const y = screenWaterY + Math.sin((x + cameraX) * 0.032 + worldClock * 3.8) * 3.5;
+        if (x === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+
+    function drawPlatformSupports() {
+      // Visually grounds elevated & water platforms with varied hand-painted rock/ice strata,
+      // natural rock arches, gnarled twisting roots, and hanging vines — zero flat geometric walls!
+      const theme = level.theme || "pond";
+
+      function drawPaintedRockColumn(cx, topY, bottomY, colW, seed, isIce) {
+        const usePillar = !isIce && imgReady(sprites.pillarRock) && hash01(seed + 4.9) > 0.35;
+        if (usePillar) {
+          const totalH = Math.max(40, bottomY - topY);
+          const flip = hash01(seed + 8.2) > 0.5;
+          const w = Math.max(colW * 1.05, totalH * 0.42);
+          ctx.save();
+          ctx.translate(cx, topY - 12);
+          if (flip) ctx.scale(-1, 1);
+          ctx.drawImage(sprites.pillarRock, -w / 2, 0, w, totalH + 22);
+          ctx.restore();
+          return;
+        }
+        const img = isIce ? sprites.ice : sprites.rock;
+        if (!imgReady(img)) return;
+        const totalH = Math.max(20, bottomY - topY);
+        const srcY = img.naturalHeight * (isIce ? 0.24 : 0.22);
+        const srcH = img.naturalHeight * (isIce ? 0.68 : 0.72);
+        const segH = Math.max(58, colW * 0.68);
+        const count = Math.max(1, Math.ceil(totalH / (segH * 0.72)));
+
+        ctx.save();
+        for (let i = 0; i < count; i++) {
+          const frac = i / Math.max(1, count);
+          const y = topY + i * (segH * 0.72);
+          const widen = 1 + frac * 0.34;
+          const w = colW * widen * (0.9 + hash01(seed + i * 3.7) * 0.22);
+          const xOff = (hash01(seed + i * 7.3) - 0.5) * 18;
+          const flip = hash01(seed + i * 11.1) > 0.5;
+
+          ctx.save();
+          ctx.translate(cx + xOff, y);
+          if (flip) ctx.scale(-1, 1);
+          // Slightly deeper/cooler tint as it goes down for natural depth
+          ctx.globalAlpha = 0.94;
+          ctx.drawImage(img, 0, srcY, img.naturalWidth, srcH, -w / 2, 0, w, segH);
+          ctx.restore();
+        }
+        ctx.restore();
+      }
+
+      function drawGnarledTrunk(cx, topY, bottomY, colW, seed) {
+        const h = Math.max(30, bottomY - topY);
+        const lean = (hash01(seed + 1.5) - 0.5) * 34;
+        const midX = cx + lean;
+        const midY = topY + h * 0.5;
+        ctx.save();
+        const grad = ctx.createLinearGradient(cx - colW, topY, cx + colW, topY);
+        grad.addColorStop(0, "#3d2616");
+        grad.addColorStop(0.38, "#6e472b");
+        grad.addColorStop(0.75, "#4d311d");
+        grad.addColorStop(1, "#26170d");
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(cx - colW * 0.42, topY);
+        ctx.quadraticCurveTo(midX - colW * 0.52, midY, cx - colW * 0.95, bottomY);
+        ctx.lineTo(cx + colW * 0.95, bottomY);
+        ctx.quadraticCurveTo(midX + colW * 0.52, midY, cx + colW * 0.42, topY);
+        ctx.closePath();
+        ctx.fill();
+
+        // Organic bark ridges & moss tufts along the trunk
+        ctx.strokeStyle = "rgba(25, 14, 7, 0.45)";
+        ctx.lineWidth = 2;
+        for (let b = -1; b <= 1; b++) {
+          ctx.beginPath();
+          ctx.moveTo(cx + b * colW * 0.2, topY + 8);
+          ctx.quadraticCurveTo(midX + b * colW * 0.26, midY, cx + b * colW * 0.48, bottomY - 4);
+          ctx.stroke();
+        }
+        if (theme !== "alpine") {
+          ctx.fillStyle = "rgba(56, 158, 78, 0.65)";
+          ctx.beginPath();
+          ctx.ellipse(midX - colW * 0.22, midY - 12, colW * 0.25, 7, 0.2, 0, Math.PI * 2);
+          ctx.ellipse(midX + colW * 0.2, midY + 26, colW * 0.22, 6, -0.25, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      for (let pi = 0; pi < platforms.length; pi++) {
+        const p = platforms[pi];
+        const seed = level.id * 131 + pi * 29 + p.baseX * 0.17;
+        const isHigh = p.baseY < levelWaterY - 38;
+        const bottomY = levelWaterY + 38;
+
+        if (p.type === "solid" || p.type === "ice") {
+          const isIce = p.type === "ice" || theme === "alpine";
+          const styleRoll = hash01(seed + 19.3);
+
+          if (!isIce && p.w >= 195 && styleRoll > 0.62) {
+            // Natural twin rock pillars forming a scenic arch/cave opening underneath wide ledges!
+            const colW = Math.min(82, p.w * 0.36);
+            drawPaintedRockColumn(p.x + p.w * 0.24, p.y + 24, bottomY, colW, seed + 1, false);
+            drawPaintedRockColumn(p.x + p.w * 0.76, p.y + 24, bottomY, colW, seed + 9, false);
+          } else if (!isIce && styleRoll < 0.34 && p.baseY < levelWaterY - 90) {
+            // Gnarled ancient jungle tree trunk with roots for select high canopy platforms
+            const cx = p.x + p.w * (0.35 + hash01(seed + 2) * 0.3);
+            const colW = Math.min(p.w * 0.5, 42 + hash01(seed + 3) * 26);
+            drawGnarledTrunk(cx, p.y + 18, bottomY, colW, seed);
+          } else {
+            // Stacked hand-painted mossy rock or glacier ice column (organically offset & varied!)
+            const cx = p.x + p.w * (0.44 + hash01(seed + 2) * 0.12);
+            const colW = Math.min(p.w * 0.92, Math.max(70, p.w * (0.72 + hash01(seed + 5) * 0.2)));
+            drawPaintedRockColumn(cx, p.y + 22, bottomY, colW, seed, isIce);
+          }
+        } else if (p.type === "lily" && isHigh) {
+          // Gnarled background tree trunk from which this fragile tree branch grows!
+          const side = hash01(seed + 9) > 0.5 ? 1 : -1;
+          const tx = side > 0 ? p.x + p.w - 6 : p.x + 6;
+          drawGnarledTrunk(tx, p.baseY - 60, bottomY, 26, seed + 4);
+        } else if (p.type === "moving" && isHigh) {
+          // Two hanging jungle vines suspending the elevated moving log from the canopy above!
+          ctx.save();
+          ctx.strokeStyle = "rgba(42, 128, 66, 0.85)";
+          ctx.lineWidth = 3.5;
+          const anchorLeft = p.baseX + 20;
+          const anchorRight = p.baseX + p.w - 20;
+          const topY = Math.max(0, p.y - 380);
+          ctx.beginPath();
+          ctx.moveTo(anchorLeft, topY);
+          ctx.quadraticCurveTo((anchorLeft + p.x + 20) * 0.5, (topY + p.y) * 0.5, p.x + 20, p.y + 4);
+          ctx.moveTo(anchorRight, topY);
+          ctx.quadraticCurveTo((anchorRight + p.x + p.w - 20) * 0.5, (topY + p.y) * 0.5, p.x + p.w - 20, p.y + 4);
+          ctx.stroke();
+          ctx.restore();
+        } else if (p.type === "bounce") {
+          // Ground EVERY bounce mushroom on a natural mossy boulder knoll or gnarled tree stump!
+          const cx = p.x + p.w / 2;
+          const mDrawW = p.w * 1.15;
+          const mDrawH = imgReady(sprites.mushroom)
+            ? Math.min(125, mDrawW * (sprites.mushroom.naturalHeight / sprites.mushroom.naturalWidth))
+            : 90;
+          const baseY = p.y + mDrawH * 0.74;
+
+          // First: cliff/root support extending from baseY all the way down into the water
+          if (baseY + 18 < bottomY) {
+            if (hash01(seed + 8) > 0.42) {
+              drawPaintedRockColumn(cx, baseY + 12, bottomY, 86, seed + 12, theme === "alpine");
+            } else {
+              drawGnarledTrunk(cx, baseY + 10, bottomY, 44, seed + 15);
+            }
+          }
+
+          // Second: a cozy mossy rock island / knoll directly cradling the mushroom's base!
+          const moundImg = theme === "alpine" ? sprites.ice : sprites.rock;
+          if (imgReady(moundImg)) {
+            const mw = Math.max(96, p.w * 1.05);
+            const mh = mw * (moundImg.naturalHeight / moundImg.naturalWidth);
+            ctx.save();
+            ctx.translate(cx, baseY - mh * 0.14);
+            if (hash01(seed + 21) > 0.5) ctx.scale(-1, 1);
+            ctx.drawImage(moundImg, -mw / 2, 0, mw, mh);
+            ctx.restore();
+          }
+        }
+      }
+    }
+
+    function drawPlatforms() {
+      const theme = level.theme || "pond";
+      for (let pi = 0; pi < platforms.length; pi++) {
+        const p = platforms[pi];
+        if (p.type === "lily" && p.sinkState === "sunk") continue;
+        const jitterX = p.type === "lily" && p.sinkState === "shaking" ? Math.sin(worldClock * 55) * 3 : 0;
+        const px = p.x + jitterX;
+        const py = p.y;
+        const seed = level.id * 131 + pi * 29 + p.baseX * 0.17;
+        const touchesWater = py + p.h >= levelWaterY - 10;
+
+        if (p.type === "solid") {
+          const isTallWall = p.h > p.w * 1.45;
+          const useRockSprite = imgReady(sprites.rock) && !isTallWall && theme !== "alpine";
+
+          if (useRockSprite) {
+            const flip = hash01(seed + 4.1) > 0.5;
+            const drawW = p.w + 20;
+            const drawH = Math.max(p.h + 18, Math.min(220, p.w * 0.56));
+            const drawY = py - drawH * 0.11;
+            ctx.save();
+            if (flip) {
+              ctx.translate(px + p.w / 2, 0);
+              ctx.scale(-1, 1);
+              ctx.drawImage(sprites.rock, -drawW / 2, drawY, drawW, drawH);
+            } else {
+              ctx.drawImage(sprites.rock, px - 10, drawY, drawW, drawH);
+            }
+            ctx.restore();
+
+            if (touchesWater) {
+              ctx.strokeStyle = "rgba(210, 250, 255, 0.65)";
+              ctx.lineWidth = 3;
+              ctx.beginPath();
+              ctx.moveTo(px - 10, levelWaterY);
+              ctx.quadraticCurveTo(px + p.w / 2, levelWaterY + Math.sin(worldClock * 3.5 + pi) * 2.5, px + p.w + 10, levelWaterY);
+              ctx.stroke();
+            }
+            continue;
+          }
+
+          // Tall vertical cliff walls & alpine rock crags (or fallback while loading)
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo(px + 4, py + 4);
+          ctx.lineTo(px + p.w - 4, py + 4);
+
+          if (touchesWater) {
+            // Natural cliff widening & stepping organically down into the water
+            const steps = Math.max(3, Math.min(7, Math.floor(p.h / 45)));
+            for (let s = 1; s <= steps; s++) {
+              const t = s / steps;
+              const bulge = t * 18 + (hash01(seed + s * 3.1) - 0.35) * 14;
+              ctx.lineTo(px + p.w + bulge, py + 4 + t * (p.h - 4));
+            }
+            ctx.lineTo(px - 18, py + p.h);
+            for (let s = steps - 1; s >= 1; s--) {
+              const t = s / steps;
+              const bulge = t * 18 + (hash01(seed + s * 5.7) - 0.35) * 14;
+              ctx.lineTo(px - bulge, py + 4 + t * (p.h - 4));
+            }
+          } else {
+            // Floating natural rocky crag / mossy branch outcrop with organic tapered underside
+            ctx.lineTo(px + p.w + 3, py + Math.min(20, p.h * 0.45));
+            const underSteps = Math.max(3, Math.floor(p.w / 48));
+            for (let s = underSteps; s >= 0; s--) {
+              const t = s / underSteps;
+              const dip = Math.sin(t * Math.PI) * Math.min(28, p.h * 0.55) + (hash01(seed + s * 4.3) - 0.4) * 12;
+              ctx.lineTo(px + t * p.w, py + p.h * 0.72 + dip);
+            }
+            ctx.lineTo(px - 3, py + Math.min(20, p.h * 0.45));
+          }
+          ctx.closePath();
+
+          // Natural rock/earth shading gradient (matches biome!)
+          const bodyGrad = ctx.createLinearGradient(px, py, px + p.w * 0.4, py + Math.min(p.h, 240));
+          if (theme === "alpine" || theme === "sky") {
+            bodyGrad.addColorStop(0, "#667887");
+            bodyGrad.addColorStop(0.5, "#475866");
+            bodyGrad.addColorStop(1, "#2a3742");
+          } else if (theme === "sunset") {
+            bodyGrad.addColorStop(0, "#7a4e3e");
+            bodyGrad.addColorStop(0.5, "#54322b");
+            bodyGrad.addColorStop(1, "#301b1b");
+          } else {
+            bodyGrad.addColorStop(0, "#786954");
+            bodyGrad.addColorStop(0.45, "#54493b");
+            bodyGrad.addColorStop(1, "#2e2a23");
+          }
+          ctx.fillStyle = bodyGrad;
+          ctx.fill();
+
+          // Clip rock facets, crevices, moss patches & sunlit stone planes inside the cliff shape!
+          ctx.save();
+          ctx.clip();
+
+          // Sunlit left-side stone facet
+          ctx.fillStyle = "rgba(255, 245, 220, 0.09)";
+          ctx.beginPath();
+          ctx.moveTo(px - 20, py);
+          ctx.lineTo(px + p.w * 0.38, py);
+          ctx.lineTo(px + p.w * 0.22, py + p.h);
+          ctx.lineTo(px - 25, py + p.h);
+          ctx.closePath();
+          ctx.fill();
+
+          // Shaded right-side cliff face
+          ctx.fillStyle = "rgba(10, 14, 18, 0.28)";
+          ctx.beginPath();
+          ctx.moveTo(px + p.w * 0.7, py);
+          ctx.lineTo(px + p.w + 30, py);
+          ctx.lineTo(px + p.w + 30, py + p.h);
+          ctx.lineTo(px + p.w * 0.58, py + p.h);
+          ctx.closePath();
+          ctx.fill();
+
+          // Organic irregular rock strata / cracks
+          ctx.strokeStyle = "rgba(18, 14, 10, 0.34)";
+          ctx.lineWidth = 2;
+          const crackCount = Math.min(5, Math.max(2, Math.floor((p.w + p.h) / 110)));
+          for (let ci = 0; ci < crackCount; ci++) {
+            const cx = px + hash01(seed + ci * 9.1) * p.w;
+            const cy = py + 24 + hash01(seed + ci * 11.3) * Math.max(18, p.h - 36);
+            const len = 18 + hash01(seed + ci * 13.7) * 38;
+            ctx.beginPath();
+            ctx.moveTo(cx, cy);
+            ctx.lineTo(cx + len * 0.5, cy + (hash01(seed + ci * 15) - 0.5) * 14);
+            ctx.lineTo(cx + len, cy + (hash01(seed + ci * 17) - 0.5) * 20);
+            ctx.stroke();
+          }
+
+          // Creeping organic moss patches on rock face
+          if (theme !== "alpine") {
+            ctx.fillStyle = "rgba(46, 138, 72, 0.34)";
+            for (let mi = 0; mi < Math.max(1, Math.floor(p.w / 90)); mi++) {
+              const mx = px + 16 + hash01(seed + mi * 21.4) * (p.w - 32);
+              const my = py + 26 + hash01(seed + mi * 23.8) * Math.min(90, Math.max(16, p.h - 32));
+              ctx.beginPath();
+              ctx.ellipse(mx, my, 16 + hash01(seed + mi) * 18, 7 + hash01(seed + mi + 1) * 6, 0.15, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+          ctx.restore();
+
+          // Organic lumpy mossy turf / snow cap along the top (pillowy, never a box!)
+          const turfGrad = ctx.createLinearGradient(px, py - 4, px, py + 18);
+          if (theme === "alpine") {
+            turfGrad.addColorStop(0, "#f2fbff");
+            turfGrad.addColorStop(0.6, "#b9e6f7");
+            turfGrad.addColorStop(1, "#7ab8d6");
+          } else {
+            turfGrad.addColorStop(0, "#76e87a");
+            turfGrad.addColorStop(0.55, "#36ad56");
+            turfGrad.addColorStop(1, "#1e6e38");
+          }
+          ctx.fillStyle = turfGrad;
+          ctx.beginPath();
+          ctx.moveTo(px - 5, py + 8);
+          ctx.quadraticCurveTo(px - 2, py - 2, px + 8, py - 1);
+          ctx.lineTo(px + p.w - 8, py - 1);
+          ctx.quadraticCurveTo(px + p.w + 2, py - 2, px + p.w + 5, py + 8);
+          const lumps = Math.max(4, Math.floor(p.w / 24));
+          for (let l = lumps; l >= 0; l--) {
+            const lx = px + (l / lumps) * p.w;
+            const ly = py + 12 + hash01(seed + l * 6.3) * 10;
+            ctx.lineTo(lx, ly);
+          }
+          ctx.closePath();
+          ctx.fill();
+
+          // Sunlit organic moss/snow highlight
+          ctx.fillStyle = theme === "alpine" ? "rgba(255,255,255,0.85)" : "rgba(210, 255, 175, 0.52)";
+          ctx.beginPath();
+          ctx.roundRect(px + 8, py + 1, p.w - 16, 3.5, 2);
+          ctx.fill();
+
+          // Irregular organic grass tufts & wildflowers (skip alpine)
+          if (theme !== "alpine") {
+            ctx.strokeStyle = "#5ee678";
+            ctx.lineWidth = 2;
+            const tuftCount = Math.max(2, Math.floor(p.w / 38));
+            for (let ti = 0; ti < tuftCount; ti++) {
+              const gx = px + 14 + hash01(seed + ti * 14.2) * (p.w - 28);
+              const inHazard = level.hazards.some((h) => gx > h.x - 4 && gx < h.x + h.w + 4 && Math.abs(py - h.y) < 10);
+              if (inHazard) continue;
+              const sway = Math.sin(worldClock * 2.6 + gx * 0.07) * 3;
+              const gh = 6 + hash01(seed + ti * 19.1) * 7;
+              ctx.beginPath();
+              ctx.moveTo(gx, py);
+              ctx.quadraticCurveTo(gx + sway, py - gh * 0.6, gx + sway * 1.4, py - gh);
+              ctx.stroke();
+              if (hash01(seed + ti * 27.3) > 0.72) {
+                ctx.fillStyle = hash01(seed + ti * 31) > 0.5 ? "#ffe46b" : "#ff8cb8";
+                ctx.beginPath();
+                ctx.arc(gx + sway * 1.4, py - gh, 2.6, 0, Math.PI * 2);
+                ctx.fill();
+              }
+            }
+          }
+
+          // Waterline foam right where cliffs emerge from the water!
+          if (touchesWater) {
+            ctx.strokeStyle = "rgba(210, 250, 255, 0.65)";
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(px - 16, levelWaterY);
+            ctx.quadraticCurveTo(px + p.w / 2, levelWaterY + Math.sin(worldClock * 3.5 + pi) * 2.5, px + p.w + 16, levelWaterY);
+            ctx.stroke();
+          }
+          ctx.restore();
+        } else if (p.type === "lily") {
+          const alpha = p.sinkState === "shaking" ? Math.max(0.35, 1 - p.sinkTimer / 0.8) : 1;
+          const isHigh = p.baseY < levelWaterY - 38;
+
+          if (isHigh) {
+            // Elevated fragile mossy tree branch (creaks & snaps after 0.72s!)
+            const bend = p.sinkState === "shaking" ? (p.sinkTimer / 0.72) * 10 : 0;
+            ctx.save();
+            ctx.globalAlpha = alpha;
+            const brGrad = ctx.createLinearGradient(px, py, px, py + 18);
+            brGrad.addColorStop(0, "#99653b");
+            brGrad.addColorStop(0.55, "#6b4122");
+            brGrad.addColorStop(1, "#3d2310");
+            ctx.fillStyle = brGrad;
+            ctx.beginPath();
+            ctx.moveTo(px + 2, py + 2);
+            ctx.quadraticCurveTo(px + p.w * 0.5, py + bend * 0.6, px + p.w - 2, py + 2);
+            ctx.quadraticCurveTo(px + p.w + 2, py + 10, px + p.w - 6, py + 16 + bend * 0.4);
+            ctx.quadraticCurveTo(px + p.w * 0.5, py + 19 + bend, px + 6, py + 16 + bend * 0.4);
+            ctx.quadraticCurveTo(px - 2, py + 10, px + 2, py + 2);
+            ctx.closePath();
+            ctx.fill();
+
+            // Little twigs & green leaves sprouting from the fragile branch
+            ctx.fillStyle = p.sinkState === "shaking" ? "#d4d955" : "#4cd46f";
+            ctx.beginPath();
+            ctx.ellipse(px + 18, py + 1, 14, 4.5, -0.15, 0, Math.PI * 2);
+            ctx.ellipse(px + p.w * 0.62, py + 2, 16, 4.5, 0.1, 0, Math.PI * 2);
+            ctx.ellipse(px + p.w - 16, py + 12, 9, 4, 0.4, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          } else {
+            // True organic floating water lily pad ON the water surface!
+            const bob = p.sinkState === "idle" ? Math.sin(worldClock * 2.6 + pi * 1.7) * 2.2 : 0;
+            const cx = px + p.w / 2;
+            const cy = py + 8 + bob;
+            ctx.save();
+            ctx.globalAlpha = alpha;
+
+            // Soft concentric water ripple on surface
+            ctx.strokeStyle = "rgba(185, 248, 255, 0.45)";
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            ctx.ellipse(cx, cy + 6, p.w * 0.56 + Math.sin(worldClock * 3.5 + pi) * 3, 6.5, 0, 0, Math.PI * 2);
+            ctx.stroke();
+
+            if (imgReady(sprites.lily)) {
+              const drawW = p.w * 1.16;
+              const drawH = drawW * (sprites.lily.naturalHeight / sprites.lily.naturalWidth);
+              ctx.drawImage(sprites.lily, cx - drawW / 2, py - drawH * 0.38 + bob, drawW, drawH);
+            } else {
+              // Fallback procedural lily
+              ctx.fillStyle = "#32b359";
+              ctx.beginPath();
+              ctx.ellipse(cx, cy, p.w * 0.52, 9.5, 0, 0.16, Math.PI * 2 - 0.16);
+              ctx.lineTo(cx, cy);
+              ctx.closePath();
+              ctx.fill();
+            }
+            ctx.restore();
+          }
+        } else if (p.type === "bounce") {
+          // Hand-painted bouncy jungle toadstool with spring squash!
+          const squash = p.bounceAnim * 0.22;
+          const cx = px + p.w / 2;
+          if (imgReady(sprites.mushroom)) {
+            const drawW = p.w * 1.15;
+            const drawH = Math.min(125, drawW * (sprites.mushroom.naturalHeight / sprites.mushroom.naturalWidth));
+            ctx.save();
+            ctx.translate(cx, py + drawH * 0.85);
+            ctx.scale(1 + squash * 0.6, 1 - squash);
+            ctx.drawImage(sprites.mushroom, -drawW / 2, -drawH * 0.88, drawW, drawH);
+            ctx.restore();
+          } else {
+            ctx.fillStyle = "#d92b2b";
+            ctx.beginPath();
+            ctx.ellipse(cx, py + 12, p.w * 0.54, 18, 0, Math.PI, 0);
+            ctx.fill();
+          }
+        } else if (p.type === "ice") {
+          if (imgReady(sprites.ice) && p.h <= 180) {
+            const flip = hash01(seed + 7.3) > 0.5;
+            const drawW = p.w + 16;
+            const drawH = Math.max(p.h + 18, drawW * (sprites.ice.naturalHeight / sprites.ice.naturalWidth));
+            ctx.save();
+            if (flip) {
+              ctx.translate(px + p.w / 2, 0);
+              ctx.scale(-1, 1);
+              ctx.drawImage(sprites.ice, -drawW / 2, py - 5, drawW, drawH);
+            } else {
+              ctx.drawImage(sprites.ice, px - 8, py - 5, drawW, drawH);
+            }
+            ctx.restore();
+            continue;
+          }
+          // Tall glacier crag fallback
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo(px + 2, py + 2);
+          ctx.lineTo(px + p.w - 2, py + 2);
+          if (touchesWater) {
+            ctx.lineTo(px + p.w + 18, py + p.h);
+            ctx.lineTo(px - 18, py + p.h);
+          } else {
+            ctx.lineTo(px + p.w + 4, py + 14);
+            const teeth = Math.max(4, Math.floor(p.w / 32));
+            for (let t = teeth; t >= 0; t--) {
+              const frac = t / teeth;
+              const j = (t % 2 === 1 ? 14 : 3) + hash01(seed + t * 5.1) * 14;
+              ctx.lineTo(px + frac * p.w, py + p.h + j);
+            }
+            ctx.lineTo(px - 4, py + 14);
+          }
+          ctx.closePath();
+
+          const iceGrad = ctx.createLinearGradient(px, py, px + p.w * 0.3, py + Math.min(p.h, 160));
+          iceGrad.addColorStop(0, "#9be8ff");
+          iceGrad.addColorStop(0.5, "#4ca3cf");
+          iceGrad.addColorStop(1, "#225a82");
+          ctx.fillStyle = iceGrad;
+          ctx.fill();
+
+          // Faceted crystal planes inside clip
+          ctx.save();
+          ctx.clip();
+          ctx.fillStyle = "rgba(255, 255, 255, 0.22)";
+          ctx.beginPath();
+          ctx.moveTo(px - 10, py);
+          ctx.lineTo(px + p.w * 0.45, py);
+          ctx.lineTo(px + p.w * 0.25, py + p.h + 30);
+          ctx.lineTo(px - 20, py + p.h + 30);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+
+          // Soft organic snowdrift along top
+          ctx.fillStyle = "#e6faff";
+          ctx.beginPath();
+          ctx.moveTo(px - 3, py + 7);
+          ctx.quadraticCurveTo(px, py - 2, px + 10, py - 1);
+          ctx.lineTo(px + p.w - 10, py - 1);
+          ctx.quadraticCurveTo(px + p.w, py - 2, px + p.w + 3, py + 7);
+          ctx.quadraticCurveTo(px + p.w * 0.65, py + 13, px + p.w * 0.35, py + 9);
+          ctx.quadraticCurveTo(px + p.w * 0.15, py + 13, px - 3, py + 7);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        } else if (p.type === "moving") {
+          // Natural gnarled floating mossy tree log!
+          const logGrad = ctx.createLinearGradient(px, py, px, py + 24);
+          logGrad.addColorStop(0, "#a86e42");
+          logGrad.addColorStop(0.55, "#754424");
+          logGrad.addColorStop(1, "#452613");
+          ctx.fillStyle = logGrad;
+          ctx.beginPath();
+          ctx.moveTo(px + 6, py + 2);
+          ctx.quadraticCurveTo(px + p.w * 0.5, py - 1, px + p.w - 6, py + 2);
+          ctx.quadraticCurveTo(px + p.w + 4, py + 11, px + p.w - 8, py + 22);
+          ctx.quadraticCurveTo(px + p.w * 0.5, py + 25, px + 8, py + 22);
+          ctx.quadraticCurveTo(px - 4, py + 11, px + 6, py + 2);
+          ctx.closePath();
+          ctx.fill();
+
+          // Bark grain lines + moss patch on top
+          ctx.strokeStyle = "rgba(45, 22, 8, 0.45)";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(px + 18, py + 9);
+          ctx.quadraticCurveTo(px + p.w * 0.45, py + 12, px + p.w * 0.78, py + 8);
+          ctx.moveTo(px + 28, py + 16);
+          ctx.quadraticCurveTo(px + p.w * 0.6, py + 14, px + p.w - 20, py + 17);
+          ctx.stroke();
+
+          ctx.fillStyle = "#48c96b";
+          ctx.beginPath();
+          ctx.ellipse(px + p.w * 0.32, py + 2, 16, 4.5, 0, Math.PI, 0);
+          ctx.ellipse(px + p.w * 0.68, py + 2, 12, 3.5, 0, Math.PI, 0);
+          ctx.fill();
+        }
+      }
+    }
+
+    function drawHazards() {
+      for (const h of level.hazards) {
+        // Recessed dark groove carved flush into the mossy ground
+        ctx.fillStyle = "#182421";
+        ctx.beginPath();
+        ctx.roundRect(h.x - 2, h.y, h.w + 4, h.h + 2, [0, 0, 5, 5]);
+        ctx.fill();
+
+        // Spikes sit inside the groove with tips flush at h.y
+        const spikes = Math.max(4, Math.floor(h.w / 11));
+        const sw = h.w / spikes;
+        for (let i = 0; i < spikes; i++) {
+          ctx.fillStyle = "#e04652";
+          ctx.beginPath();
+          ctx.moveTo(h.x + i * sw, h.y + h.h);
+          ctx.lineTo(h.x + (i + 0.5) * sw, h.y);
+          ctx.lineTo(h.x + (i + 1) * sw, h.y + h.h);
+          ctx.closePath();
+          ctx.fill();
+
+          // Subtle bright highlight on spike tip
+          ctx.fillStyle = "#ff9ea6";
+          ctx.beginPath();
+          ctx.moveTo(h.x + (i + 0.35) * sw, h.y + h.h * 0.35);
+          ctx.lineTo(h.x + (i + 0.5) * sw, h.y);
+          ctx.lineTo(h.x + (i + 0.65) * sw, h.y + h.h * 0.35);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+    }
+
+    function drawCheckpointsAndGoal() {
+      // Checkpoints (glowing lanterns)
+      for (const cp of checkpoints) {
+        ctx.strokeStyle = "#8a6d4b";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(cp.x, cp.y);
+        ctx.lineTo(cp.x, cp.y - 46);
+        ctx.stroke();
+
+        ctx.fillStyle = cp.active ? "#5ee68a" : "#566b66";
+        ctx.beginPath();
+        ctx.arc(cp.x, cp.y - 48, 10, 0, Math.PI * 2);
+        ctx.fill();
+        if (cp.active) {
+          ctx.fillStyle = "rgba(94, 230, 138, 0.3)";
+          ctx.beginPath();
+          ctx.arc(cp.x, cp.y - 48, 18 + Math.sin(worldClock * 6) * 3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // Goal: Golden Flag + Crown Lily
+      const gx = level.goal.x;
+      const gy = level.goal.y;
+      ctx.strokeStyle = "#f2e5c6";
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(gx, gy);
+      ctx.lineTo(gx, gy - 78);
+      ctx.stroke();
+
+      // Waving golden pennant
+      const wave = Math.sin(worldClock * 6) * 5;
+      ctx.fillStyle = "#ffd84d";
+      ctx.beginPath();
+      ctx.moveTo(gx + 2, gy - 76);
+      ctx.quadraticCurveTo(gx + 26, gy - 78 + wave, gx + 48, gy - 62 + wave);
+      ctx.lineTo(gx + 2, gy - 46);
+      ctx.closePath();
+      ctx.fill();
+
+      // Glow
+      ctx.fillStyle = "rgba(255, 216, 77, 0.2)";
+      ctx.beginPath();
+      ctx.arc(gx, gy - 55, 36 + Math.sin(worldClock * 4) * 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function drawFlies() {
+      for (const f of flies) {
+        if (f.collected) continue;
+        // Golden glow
+        ctx.fillStyle = "rgba(255, 228, 94, 0.28)";
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, 16 + Math.sin(worldClock * 9 + f.phase) * 3, 0, Math.PI * 2);
+        ctx.fill();
+        // Wings
+        const wingY = Math.sin(worldClock * 42 + f.phase) * 3;
+        ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+        ctx.beginPath();
+        ctx.ellipse(f.x - 5, f.y - 5 + wingY, 5, 3, -0.4, 0, Math.PI * 2);
+        ctx.ellipse(f.x + 5, f.y - 5 - wingY, 5, 3, 0.4, 0, Math.PI * 2);
+        ctx.fill();
+        // Body
+        ctx.fillStyle = "#ffe45e";
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, 5.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    function drawPowerups() {
+      for (const pu of powerups) {
+        if (pu.collected) continue;
+        const pulse = Math.sin(worldClock * 6 + pu.phase) * 3;
+        let bg = "rgba(92, 225, 255, 0.25)";
+        let ring = "#5ce1ff";
+        let icon = "⚡";
+        if (pu.type === "doubleJump") {
+          bg = "rgba(255, 232, 158, 0.26)";
+          ring = "#ffe89e";
+          icon = "🪶";
+        } else if (pu.type === "shield") {
+          bg = "rgba(128, 240, 255, 0.28)";
+          ring = "#80f0ff";
+          icon = "🫧";
+        }
+        ctx.fillStyle = bg;
+        ctx.beginPath();
+        ctx.arc(pu.x, pu.y, 20 + pulse, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = ring;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(pu.x, pu.y, 15, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.font = "16px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(icon, pu.x, pu.y + 1);
+      }
+    }
+
+    function drawJumpPreview() {
+      if (!frog.charging) return;
+      const ratio = Math.min(1, frog.chargeTime / MAX_CHARGE_TIME);
+      const boostMult = frog.boostTimer > 0 ? 1.18 : 1.0;
+      const speed = (MIN_JUMP_SPEED + (MAX_JUMP_SPEED - MIN_JUMP_SPEED) * ratio) * boostMult;
+      const fromWall = frog.onWall !== 0;
+      const angle = fromWall ? WALL_LAUNCH_ANGLE : LAUNCH_ANGLE;
+      const dir = fromWall ? -frog.onWall : frog.facing;
+      const vx = Math.cos(angle) * speed * dir;
+      const vy = -Math.sin(angle) * speed;
+
+      // Dotted trajectory preview (first ~0.42s of flight so skill still matters!)
+      for (let i = 1; i <= 9; i++) {
+        const t = i * 0.048;
+        const px = frog.x + vx * t;
+        const py = frog.y + vy * t + 0.5 * GRAVITY * t * t;
+        ctx.fillStyle = `rgba(255, 255, 255, ${0.88 - i * 0.08})`;
+        ctx.beginPath();
+        ctx.arc(px, py, 4.2 - i * 0.25, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Charge bar below frog
+      const bw = 48;
+      const bh = 7;
+      const bx = frog.x - bw / 2;
+      const by = frog.y + frog.h / 2 + 10;
+      ctx.fillStyle = "rgba(0, 0, 0, 0.55)";
+      ctx.beginPath();
+      ctx.roundRect(bx, by, bw, bh, 4);
+      ctx.fill();
+
+      const barColor = ratio < 0.5 ? "#5ee68a" : ratio < 0.85 ? "#ffd84d" : "#ff6b4a";
+      ctx.fillStyle = barColor;
+      ctx.beginPath();
+      ctx.roundRect(bx + 1, by + 1, (bw - 2) * ratio, bh - 2, 3);
+      ctx.fill();
+    }
+
+    function drawFrog() {
+      const ratio = frog.charging ? Math.min(1, frog.chargeTime / MAX_CHARGE_TIME) : 0;
+      const tremble = ratio > 0.88 ? Math.sin(worldClock * 70) * 1.5 : 0;
+
+      // Dynamic contact shadow on nearest platform directly below frog (DKC landing clarity!)
+      if (frog.onWall === 0) {
+        let shadowY = null;
+        for (const p of platforms) {
+          if (p.type === "lily" && p.sinkState === "sunk") continue;
+          if (frog.x >= p.x && frog.x <= p.x + p.w && p.y >= frog.y + frog.h / 2 - 4) {
+            if (shadowY === null || p.y < shadowY) shadowY = p.y;
+          }
+        }
+        if (shadowY !== null) {
+          const dist = Math.max(0, shadowY - (frog.y + frog.h / 2));
+          if (dist < 220) {
+            const s = Math.max(0.25, 1 - dist / 220);
+            ctx.fillStyle = `rgba(0, 0, 0, ${0.34 * s})`;
+            ctx.beginPath();
+            ctx.ellipse(frog.x, shadowY + 2, 16 * s, 4.5 * s, 0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      }
+
+      ctx.save();
+      const inAir = !frog.onGround && frog.onWall === 0;
+      const idleBreath = frog.onGround && !frog.charging ? Math.sin(worldClock * 4.2) * 0.035 : 0;
+
+      if (frog.onWall !== 0) {
+        // Cling sideways against the wall (belly pressed to wall, facing upward/away)
+        const wallOffsetX = frog.onWall * (frog.w * 0.42);
+        ctx.translate(frog.x + wallOffsetX, frog.y + tremble);
+        ctx.rotate(-frog.onWall * (Math.PI / 2));
+        const sx = 1 + frog.squash * 0.45;
+        const sy = 1 - frog.squash * 0.42;
+        ctx.scale(sx * -frog.onWall, sy);
+      } else if (inAir) {
+        // Dynamic mid-air leaping pose rotating smoothly along jump arc!
+        ctx.translate(frog.x, frog.y);
+        ctx.scale(frog.facing, 1);
+        const arcAngle = Math.atan2(frog.vy, Math.max(220, Math.abs(frog.vx))) * 0.55 + 0.16;
+        ctx.rotate(Math.max(-0.55, Math.min(0.65, arcAngle)));
+        const sx = 1 + frog.stretch * 0.22;
+        const sy = 1 - frog.stretch * 0.12;
+        ctx.scale(sx, sy);
+      } else {
+        ctx.translate(frog.x + tremble, frog.y + frog.h / 2);
+        // Squash & stretch + subtle idle breathing
+        const sx = 1 + frog.squash * 0.55 - frog.stretch * 0.25 + idleBreath * 0.6;
+        const sy = 1 - frog.squash * 0.45 + frog.stretch * 0.35 - idleBreath;
+        ctx.scale(sx * frog.facing, sy);
+      }
+
+      if (inAir && imgReady(sprites.frogJump)) {
+        const fw = 64;
+        const fh = fw * (sprites.frogJump.naturalHeight / sprites.frogJump.naturalWidth);
+        ctx.drawImage(sprites.frogJump, -fw * 0.52, -fh * 0.52, fw, fh);
+      } else if (imgReady(sprites.frog)) {
+        const fw = 50;
+        const fh = fw * (sprites.frog.naturalHeight / sprites.frog.naturalWidth);
+        ctx.drawImage(sprites.frog, -fw / 2, -fh + 2, fw, fh);
+      } else {
+        // Fallback procedural frog while loading
+        ctx.fillStyle = "#3cd16c";
+        ctx.beginPath();
+        ctx.ellipse(0, -12, 16, 12, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Sweat droplet when near max charge!
+      if (ratio > 0.82) {
+        const dropY = -30 - ((worldClock * 35) % 8);
+        ctx.fillStyle = "#9ef0ff";
+        ctx.beginPath();
+        ctx.arc(-8, dropY, 2.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.restore();
+
+      // Active powerup visual indicators around the frog
+      if (frog.boostTimer > 0) {
+        ctx.strokeStyle = "rgba(92, 225, 255, 0.75)";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(frog.x, frog.y, 22 + Math.sin(worldClock * 16) * 2.5, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      if (frog.hasShield) {
+        ctx.fillStyle = "rgba(128, 240, 255, 0.16)";
+        ctx.strokeStyle = "rgba(160, 248, 255, 0.85)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(frog.x, frog.y, 26, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+      if (frog.hasDoubleJump) {
+        ctx.font = "14px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("🪶", frog.x, frog.y - 26 + Math.sin(worldClock * 6) * 2.5);
+      }
+    }
+
+    function drawParticlesAndTexts() {
+      for (const pt of particles) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      for (const ft of floatTexts) {
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, ft.life * 1.4);
+        ctx.font = "800 16px -apple-system, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#000000";
+        ctx.fillText(ft.text, ft.x + 1, ft.y + 1);
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, ft.x, ft.y);
+        ctx.restore();
+      }
+    }
+
+    function drawWindZones() {
+      for (const wz of windZones) {
+        const grad = ctx.createLinearGradient(wz.x, wz.y + wz.h, wz.x, wz.y);
+        grad.addColorStop(0, "rgba(170, 240, 255, 0.03)");
+        grad.addColorStop(0.5, "rgba(170, 240, 255, 0.14)");
+        grad.addColorStop(1, "rgba(170, 240, 255, 0.02)");
+        ctx.fillStyle = grad;
+        ctx.fillRect(wz.x, wz.y, wz.w, wz.h);
+
+        // Rising animated wind streaks
+        ctx.strokeStyle = "rgba(210, 250, 255, 0.45)";
+        ctx.lineWidth = 2;
+        for (let i = 0; i < 6; i++) {
+          const sx = wz.x + ((i + 0.5) / 6) * wz.w;
+          const offset = ((worldClock * 260 + i * 95) % wz.h);
+          const sy = wz.y + wz.h - offset;
+          ctx.beginPath();
+          ctx.moveTo(sx, sy);
+          ctx.lineTo(sx + Math.sin(worldClock * 5 + i) * 6, Math.max(wz.y, sy - 38));
+          ctx.stroke();
+        }
+      }
+    }
+
+    function drawWasps() {
+      for (const w of wasps) {
+        ctx.save();
+        ctx.translate(w.curX, w.curY);
+        ctx.scale(w.dir, 1);
+        // Fluttering wings
+        const wy = Math.sin(worldClock * 55) * 4;
+        ctx.fillStyle = "rgba(235, 250, 255, 0.8)";
+        ctx.beginPath();
+        ctx.ellipse(-2, -9 + wy * 0.5, 9, 4.5, -0.35, 0, Math.PI * 2);
+        ctx.fill();
+        // Striped body
+        ctx.fillStyle = "#ffd84d";
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 14, 8.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#1a1a1a";
+        ctx.fillRect(-6, -8, 4, 16);
+        ctx.fillRect(2, -8, 4, 16);
+        // Stinger
+        ctx.beginPath();
+        ctx.moveTo(-14, 0);
+        ctx.lineTo(-20, 2);
+        ctx.lineTo(-14, 4);
+        ctx.closePath();
+        ctx.fill();
+        // Angry eye
+        ctx.fillStyle = "#ff3b3b";
+        ctx.beginPath();
+        ctx.arc(9, -2, 2.6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    function drawGhostFrog() {
+      if (!ghostEnabled || !bestGhostFrames || bestGhostFrames.length < 2 || !timerRunning) return;
+      // Find surrounding recorded samples for current runTime
+      let i = 0;
+      while (i < bestGhostFrames.length - 2 && bestGhostFrames[i + 1][0] < runTime) i++;
+      const a = bestGhostFrames[i];
+      const b = bestGhostFrames[i + 1];
+      const span = Math.max(0.001, b[0] - a[0]);
+      const t = Math.max(0, Math.min(1, (runTime - a[0]) / span));
+      const gx = a[1] + (b[1] - a[1]) * t;
+      const gy = a[2] + (b[2] - a[2]) * t;
+      const gFacing = a[3] || 1;
+      const gWall = a[4] || 0;
+
+      ctx.save();
+      ctx.globalAlpha = 0.36;
+      if (gWall !== 0) {
+        ctx.translate(gx + gWall * (frog.w * 0.42), gy);
+        ctx.rotate(-gWall * (Math.PI / 2));
+        ctx.scale(-gWall, 1);
+      } else {
+        ctx.translate(gx, gy + frog.h / 2);
+        ctx.scale(gFacing, 1);
+      }
+      ctx.fillStyle = "#9ef5ff";
+      ctx.beginPath();
+      ctx.ellipse(0, -12, 16, 12, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(4, -22, 6, 0, Math.PI * 2);
+      ctx.arc(12, -21, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      ctx.save();
+      ctx.globalAlpha = 0.65;
+      ctx.font = "700 10px -apple-system, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#9ef5ff";
+      ctx.fillText("PB", gx, gy - 20);
+      ctx.restore();
+    }
+
+    function drawTongue() {
+      if (!tongueAnim) return;
+      ctx.save();
+      ctx.strokeStyle = "#ff6b9e";
+      ctx.lineWidth = 4;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(frog.x + frog.facing * 10, frog.y - 2);
+      ctx.lineTo(tongueAnim.tx, tongueAnim.ty);
+      ctx.stroke();
+      ctx.fillStyle = "#ff8fb5";
+      ctx.beginPath();
+      ctx.arc(tongueAnim.tx, tongueAnim.ty, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawSplashRings() {
+      for (const sr of splashRings) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, sr.life * 1.4);
+        ctx.strokeStyle = "#aef2ff";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.ellipse(sr.x, sr.y + 3, sr.r, sr.r * 0.22, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    function render() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      drawBackground();
+
+      ctx.save();
+      const shakeX = shakeTime > 0 ? (Math.random() - 0.5) * 9 : 0;
+      const shakeY = shakeTime > 0 ? (Math.random() - 0.5) * 9 : 0;
+      ctx.translate(-cameraX + shakeX, -cameraY + shakeY);
+
+      drawWindZones();
+      drawPlatformSupports();
+      drawSceneryProps();
+      drawPlatforms();
+      drawHazards();
+      drawCheckpointsAndGoal();
+      drawFlies();
+      drawPowerups();
+      drawWasps();
+      drawGhostFrog();
+      drawJumpPreview();
+      drawTongue();
+      drawFrog();
+      drawSplashRings();
+      drawParticlesAndTexts();
+
+      ctx.restore();
+      drawWater();
+      drawForegroundSilhouettes();
+    }
+
+    // =========================================================================
+    // MAIN LOOP
+    // =========================================================================
+    let lastTime = performance.now();
+    function loop(now) {
+      const dt = Math.min(0.033, (now - lastTime) / 1000);
+      lastTime = now;
+      update(dt);
+      render();
+      requestAnimationFrame(loop);
+    }
+
+    loadLevel(0);
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
