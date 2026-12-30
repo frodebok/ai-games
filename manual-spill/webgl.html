@@ -1341,9 +1341,12 @@
       };
       const chunk = new THREE.Group();
       chunk.userData.endX = xEnd;
-      chunk.add(makeStrip(-12, -1.15, -1.8, 0.0, matGrass, 0.24, 3.2));  // uphill textured slope behind trail
-      chunk.add(makeStrip(-1.15, 1.15, 0.0, 0.0, matDirt, 0.34, 1.0));   // textured singletrack with ruts & pebbles!
-      chunk.add(makeStrip(1.15, 9.5, 0.0, 3.2, matGrass, 0.24, 2.6));    // downhill textured meadow below trail
+      // Carve the singletrack cleanly INTO the terrain with natural grass banks on both edges!
+      chunk.add(makeStrip(-12, -1.45, -1.9, -0.22, matGrass, 0.24, 3.0));  // uphill slope
+      chunk.add(makeStrip(-1.45, -1.02, -0.22, 0.04, matGrass, 0.24, 0.3)); // carved inner trail bank
+      chunk.add(makeStrip(-1.02, 1.02, 0.04, 0.04, matDirt, 0.34, 1.0));    // sunken singletrack dirt!
+      chunk.add(makeStrip(1.02, 1.48, 0.04, -0.11, matGrass, 0.24, 0.3));   // outer grass lip / berm
+      chunk.add(makeStrip(1.48, 9.5, -0.11, 3.1, matGrass, 0.24, 2.5));     // downhill meadow below trail
       worldGroup.add(chunk);
       spawnedChunks.push(chunk);
     }
