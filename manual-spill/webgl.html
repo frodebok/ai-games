@@ -1230,7 +1230,9 @@
 
       frameGroup = new THREE.Group();
       const bb = [wb * 0.37, -0.02, 0];
-      const seat = [wb * 0.28, wb * 0.40, 0];
+      // Modern low-standover MTB seat tube & bent/kinked top tube (plenty of room to drop hips behind slammed saddle!)
+      const seat = [wb * 0.295, wb * 0.31, 0];
+      const topKink = [wb * 0.47, wb * 0.415, 0];
       const headTop = [wb * 0.76, wb * 0.50, 0];
       const bars = [wb * 0.79, wb * 0.57, 0];
 
@@ -1253,12 +1255,12 @@
 
       // Trek Top Fuel style full-suspension rear triangle for Trail, classic triangle for XCO/Dirt
       if (isTrail) {
-        const mainPivot = [bb[0] + 0.015, bb[1] + 0.082, 0];
-        const rockerPivot = [seat[0] + 0.028, seat[1] - 0.135, 0];
-        const rockerRear = [seat[0] - 0.062, seat[1] - 0.075, 0];
-        const rockerFront = [seat[0] + 0.088, seat[1] - 0.072, 0];
-        const shockFront = [bb[0] + 0.345, bb[1] + 0.485, 0];
-        const shockMountTop = [shockFront[0] + 0.025, shockFront[1] + 0.082, 0];
+        const mainPivot = [bb[0] + 0.018, bb[1] + 0.082, 0];
+        const rockerPivot = [seat[0] + 0.036, seat[1] - 0.105, 0];
+        const rockerRear = [seat[0] - 0.056, seat[1] - 0.045, 0];
+        const rockerFront = [seat[0] + 0.084, seat[1] - 0.040, 0];
+        const shockFront = [bb[0] + 0.335, bb[1] + 0.435, 0];
+        const shockMountTop = [shockFront[0] + 0.022, shockFront[1] + 0.088, 0];
         const shockMid = [
           shockFront[0] + (rockerFront[0] - shockFront[0]) * 0.52,
           shockFront[1] + (rockerFront[1] - shockFront[1]) * 0.52,
@@ -1326,11 +1328,15 @@
         );
       }
 
-      // Main triangle + Head Tube + Fox Factory Suspension Fork + Handlebars
+      // Main triangle (with modern hydroformed bent/sloping top tube) + Head Tube + Fox Factory Fork + Bars
+      const ttJoint = new THREE.Mesh(new THREE.SphereGeometry(0.026, 10, 8), matFrame);
+      ttJoint.position.set(topKink[0], topKink[1], 0);
       frameGroup.add(
+        ttJoint,
         makeTube(bb, seat, 0.027, matFrame),
         makeTube(bb, [headBot[0] + fux * 0.022, headBot[1] + fuy * 0.022, 0], 0.032, matFrame),
-        makeTube([seat[0], seat[1] - 0.035, 0], [headTop[0] - fux * 0.025, headTop[1] - fuy * 0.025, 0], 0.026, matFrame),
+        makeTube([seat[0], seat[1] - 0.03, 0], topKink, 0.025, matFrame),
+        makeTube(topKink, [headTop[0] - fux * 0.025, headTop[1] - fuy * 0.025, 0], 0.026, matFrame),
         makeTube(headBot, headTop, 0.033, matFrame),
         makeTube(headTop, steererTop, 0.021, matDark),
         // Stem connecting steerer to handlebars
@@ -1365,12 +1371,13 @@
         frameGroup.add(topCap);
       }
 
-      // Dropper seatpost (Kashima Gold Transfer on Trail!) + Saddle
-      const postHeight = currentBikeKey === "dirt" ? 0.045 : 0.092;
-      const saddlePos = [seat[0] - 0.018, seat[1] + postHeight, 0];
+      // Slammed Dropper seatpost (Kashima Gold Transfer on Trail!) + Low angled MTB Saddle
+      const postHeight = currentBikeKey === "dirt" ? 0.030 : 0.046;
+      const saddlePos = [seat[0] - 0.012, seat[1] + postHeight, 0];
       frameGroup.add(makeTube(seat, saddlePos, 0.016, isTrail ? matKashima : matDark));
-      const saddle = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.046, 0.12), matDark);
-      saddle.position.set(saddlePos[0] - 0.01, saddlePos[1] + 0.016, 0);
+      const saddle = new THREE.Mesh(new THREE.BoxGeometry(0.23, 0.040, 0.115), matDark);
+      saddle.position.set(saddlePos[0] - 0.008, saddlePos[1] + 0.015, 0);
+      saddle.rotation.z = 0.08;
       saddle.castShadow = true;
       frameGroup.add(saddle);
 
@@ -1594,9 +1601,43 @@
       const bbX = wb * 0.37, bbY = -0.02;
       const barX = wb * 0.79, barY = wb * 0.57;
 
-      // 1. Hip position constrained to realistic leg reach (max 0.84m from pedals)
+      // 1. Hip position with realistic clearance arc OVER the slammed saddle, bent top tube & rear tire!
       let hipX = bbX + state.rx * 0.44 - 0.06;
-      let hipY = bbY + 0.54 + state.ry * 0.24;
+      let hipY = bbY + 0.56 + state.ry * 0.24;
+
+      const postH = currentBikeKey === "dirt" ? 0.030 : 0.046;
+      const sadX = wb * 0.295 - 0.020;
+      const sadTopY = wb * 0.31 + postH + 0.038;
+
+      // Smooth cosine lift so the rider visibly lifts their hips UP and OVER the saddle instead of clipping through it
+      const sadDx = Math.abs(hipX - sadX);
+      if (sadDx < 0.24) {
+        const arc = Math.cos((sadDx / 0.24) * (Math.PI * 0.5));
+        const minOverSaddle = sadTopY + 0.085 + arc * 0.065;
+        if (hipY < minOverSaddle) hipY = minOverSaddle;
+      }
+      // Keep hips cleanly above the bent top tube when moving forward
+      if (hipX > sadX) {
+        const kinkX = wb * 0.47, kinkY = wb * 0.415;
+        const htX = wb * 0.74, htY = wb * 0.48;
+        let ttY;
+        if (hipX <= kinkX) {
+          const u = Math.max(0, Math.min(1, (hipX - sadX) / Math.max(0.01, kinkX - sadX)));
+          ttY = (wb * 0.31 - 0.03) + u * (kinkY - (wb * 0.31 - 0.03));
+        } else {
+          const u = Math.max(0, Math.min(1, (hipX - kinkX) / Math.max(0.01, htX - kinkX)));
+          ttY = kinkY + u * (htY - kinkY);
+        }
+        if (hipY < ttY + 0.13) hipY = ttY + 0.13;
+      }
+      // Never clip into the rear tire when dropping low behind the saddle in a deep manual
+      const rearTireDist = Math.hypot(hipX, hipY);
+      const minTireClear = bike.wheelRadius + 0.145;
+      if (hipX < sadX && rearTireDist < minTireClear) {
+        hipY = Math.sqrt(Math.max(0.01, minTireClear * minTireClear - hipX * hipX));
+      }
+
+      // Constrain to realistic leg reach (max 0.84m from pedals)
       const hdx = hipX - bbX, hdy = hipY - bbY;
       const hDist = Math.hypot(hdx, hdy);
       if (hDist > 0.84) {
