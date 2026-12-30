@@ -2478,7 +2478,13 @@
     document.getElementById("btnRestart").addEventListener("click", (e) => { e.target.blur(); resetRun(); });
     document.getElementById("btnRetryModal").addEventListener("click", () => resetRun());
 
+    let gameOverTimer = null;
+    function isAnyModalOpen() {
+      return nicknameModal.classList.contains("show") || gameOverModal.classList.contains("show") || leaderboardModal.classList.contains("show");
+    }
+
     function resetRun() {
+      if (gameOverTimer) { clearTimeout(gameOverTimer); gameOverTimer = null; }
       bike = BIKES[currentBikeKey];
       terrain = new Terrain(Math.floor(Math.random() * 999999) + 1);
       while (worldGroup.children.length) {
@@ -2556,7 +2562,10 @@
       lbStatus.textContent = "";
       autoSaveScore(d);
       refreshLeaderboard();
-      setTimeout(() => gameOverModal.classList.add("show"), 350);
+      if (gameOverTimer) clearTimeout(gameOverTimer);
+      gameOverTimer = setTimeout(() => {
+        if (state.phase === "failed") gameOverModal.classList.add("show");
+      }, 350);
     }
 
     // =========================================================================
@@ -2575,7 +2584,7 @@
       }
 
       if (state.phase === "ready") {
-        if (nicknameModal.classList.contains("show")) return;
+        if (isAnyModalOpen()) return;
         if (state.readyCooldown > 0) {
           state.readyCooldown = Math.max(0, state.readyCooldown - dt);
           return;
