@@ -2261,9 +2261,14 @@
         x: 2.0, y: startY, vx: 0, vy: 0,
         theta: startTheta, omega: 0, wheelSpin: 0,
         rx: 0, ry: -0.1, vrx: 0, vry: 0, brakeLevel: 0, suspComp: 0,
-        rearGrounded: true, airTime: 0, phase: "ready", launchGrace: 0,
+        rearGrounded: true, airTime: 0, phase: "ready", launchGrace: 0, readyCooldown: 0.22,
         manualStartX: 0, manualDist: 0, maxSpeedKmh: 0, airCount: 0, comWorldX: 0.4,
       };
+      // Clear any residual input from the previous run so Enter never auto-launches
+      input.rxTarget = 0; input.ryTarget = 0; input.brake = false; input.brakeTarget = null;
+      input.padActive = false; input.padPointerId = null;
+      input.keys.left = false; input.keys.right = false; input.keys.up = false; input.keys.down = false; input.keys.brake = false;
+      updatePadVisual(0, 0);
       camLead = 2.2;
       camera.position.set(state.x + camLead - 0.8, state.y + 2.3, 10.6);
       camera.lookAt(state.x + camLead + 0.6, state.y + 0.55, -0.5);
@@ -2319,6 +2324,10 @@
 
       if (state.phase === "ready") {
         if (nicknameModal.classList.contains("show")) return;
+        if (state.readyCooldown > 0) {
+          state.readyCooldown = Math.max(0, state.readyCooldown - dt);
+          return;
+        }
         state.rx += (input.rxTarget - state.rx) * Math.min(1, 20.0 * dt);
         state.ry += (input.ryTarget - state.ry) * Math.min(1, 20.0 * dt);
         if (input.rxTarget < -0.14 || input.keys.left) {
