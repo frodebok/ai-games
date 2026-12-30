@@ -983,8 +983,11 @@
     const matRotor = new THREE.MeshStandardMaterial({ color: 0xdbe4ea, metalness: 0.85, roughness: 0.25 });
     const matRotorHot = new THREE.MeshStandardMaterial({ color: 0xff5a42, emissive: 0xaa2010, metalness: 0.6, roughness: 0.35 });
     const matFrame = new THREE.MeshStandardMaterial({ color: 0x2644d8, metalness: 0.38, roughness: 0.32 });
-    const matFork = new THREE.MeshStandardMaterial({ color: 0x1b2026, roughness: 0.45 });
-    const matGold = new THREE.MeshStandardMaterial({ color: 0x2b313a, metalness: 0.65, roughness: 0.25 }); // sleek black RockShox stanchions
+    const matFork = new THREE.MeshStandardMaterial({ color: 0x1b2026, roughness: 0.42 });
+    const matFoxOrange = new THREE.MeshStandardMaterial({ color: 0xff5500, metalness: 0.22, roughness: 0.26 }); // Fox Factory shiny orange lowers
+    const matKashima = new THREE.MeshStandardMaterial({ color: 0xe0ab3e, metalness: 0.88, roughness: 0.16 });   // Fox Factory Kashima gold coating
+    const matFoxBlue = new THREE.MeshStandardMaterial({ color: 0x1b82f2, metalness: 0.82, roughness: 0.22 });   // Fox anodized blue dial
+    const matGold = new THREE.MeshStandardMaterial({ color: 0x2b313a, metalness: 0.65, roughness: 0.25 });      // dark stanchions for dirt jumper
     const matSkin = new THREE.MeshStandardMaterial({ color: 0xe8b58c, roughness: 0.72 });
     const matJersey = new THREE.MeshStandardMaterial({ color: 0x252a30, roughness: 0.82 }); // athletic charcoal MTB t-shirt
     const matShorts = new THREE.MeshStandardMaterial({ color: 0x20252b, roughness: 0.88 }); // dark baggy MTB trail shorts
@@ -1095,32 +1098,108 @@
       const forkAng = Math.atan2(fdy, fdx) - Math.PI / 2;
       const headBot = [headTop[0] - fux * 0.135, headTop[1] - fuy * 0.135, 0];
       const steererTop = [headTop[0] + fux * 0.045, headTop[1] + fuy * 0.045, 0];
-      const forkMidDist = fLen * 0.56;
+      const isTrail = currentBikeKey === "trail";
+      const isXco = currentBikeKey === "xco";
+      const forkMidDist = fLen * (isTrail ? 0.50 : 0.55);
       const forkMid = [wb + fux * forkMidDist, fuy * forkMidDist, 0];
+      const forkSealTop = [wb + fux * (forkMidDist + 0.022), fuy * (forkMidDist + 0.022), 0];
       const forkArchDist = r + 0.045;
       const forkArch = [wb + fux * forkArchDist, fuy * forkArchDist, 0];
+      const lowerMat = isTrail ? matFoxOrange : matFork;
+      const stanchionMat = (isTrail || isXco) ? matKashima : matGold;
 
-      // Frame tubes + proper Head Tube + Headset cups
+      // Trek Top Fuel style full-suspension rear triangle for Trail, classic triangle for XCO/Dirt
+      if (isTrail) {
+        const mainPivot = [bb[0] + 0.015, bb[1] + 0.082, 0];
+        const rockerPivot = [seat[0] + 0.028, seat[1] - 0.135, 0];
+        const rockerRear = [seat[0] - 0.062, seat[1] - 0.075, 0];
+        const rockerFront = [seat[0] + 0.088, seat[1] - 0.072, 0];
+        const shockFront = [bb[0] + 0.345, bb[1] + 0.485, 0];
+        const shockMountTop = [shockFront[0] + 0.025, shockFront[1] + 0.082, 0];
+        const shockMid = [
+          shockFront[0] + (rockerFront[0] - shockFront[0]) * 0.52,
+          shockFront[1] + (rockerFront[1] - shockFront[1]) * 0.52,
+          0
+        ];
+        const shockBandA = [
+          shockFront[0] + (rockerFront[0] - shockFront[0]) * 0.22,
+          shockFront[1] + (rockerFront[1] - shockFront[1]) * 0.22,
+          0
+        ];
+        const shockBandB = [
+          shockFront[0] + (rockerFront[0] - shockFront[0]) * 0.30,
+          shockFront[1] + (rockerFront[1] - shockFront[1]) * 0.30,
+          0
+        ];
+        const sagRingA = [
+          shockFront[0] + (rockerFront[0] - shockFront[0]) * 0.68,
+          shockFront[1] + (rockerFront[1] - shockFront[1]) * 0.68,
+          0
+        ];
+        const sagRingB = [
+          shockFront[0] + (rockerFront[0] - shockFront[0]) * 0.72,
+          shockFront[1] + (rockerFront[1] - shockFront[1]) * 0.72,
+          0
+        ];
+
+        frameGroup.add(
+          // Full-suspension chainstays & seatstays to rocker link
+          makeTube([0, 0, 0.06], [mainPivot[0], mainPivot[1], 0.044], 0.020, matFrame),
+          makeTube([0, 0, -0.06], [mainPivot[0], mainPivot[1], -0.044], 0.020, matFrame),
+          makeTube([0, 0, 0.052], [rockerRear[0], rockerRear[1], 0.032], 0.017, matFrame),
+          makeTube([0, 0, -0.052], [rockerRear[0], rockerRear[1], -0.032], 0.017, matFrame),
+          // CNC Black Evo Rocker Link (both sides)
+          makeTube([rockerPivot[0], rockerPivot[1], 0.032], [rockerRear[0], rockerRear[1], 0.032], 0.014, matDark),
+          makeTube([rockerPivot[0], rockerPivot[1], -0.032], [rockerRear[0], rockerRear[1], -0.032], 0.014, matDark),
+          makeTube([rockerPivot[0], rockerPivot[1], 0.032], [rockerFront[0], rockerFront[1], 0.032], 0.014, matDark),
+          makeTube([rockerPivot[0], rockerPivot[1], -0.032], [rockerFront[0], rockerFront[1], -0.032], 0.014, matDark),
+          makeTube([rockerRear[0], rockerRear[1], 0.032], [rockerFront[0], rockerFront[1], 0.032], 0.012, matDark),
+          makeTube([rockerRear[0], rockerRear[1], -0.032], [rockerFront[0], rockerFront[1], -0.032], 0.012, matDark),
+          // Underside top-tube shock mount clevis (Trek Top Fuel signature!)
+          makeTube(shockFront, shockMountTop, 0.018, matFrame),
+          // Fox Factory Float Rear Shock: Black EVOL air can + Orange decal ring + Kashima Gold shaft + sag O-ring!
+          makeTube(shockFront, shockMid, 0.028, matDark),
+          makeTube(shockBandA, shockBandB, 0.0295, matFoxOrange),
+          makeTube(shockMid, rockerFront, 0.016, matKashima),
+          makeTube(sagRingA, sagRingB, 0.019, matDark)
+        );
+        // Pivot hardware bolts + blue Fox lockout dial on front shock eyelet
+        for (const pt of [mainPivot, rockerPivot, rockerRear, rockerFront, shockFront]) {
+          const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.088, 10), matRim);
+          bolt.rotation.x = Math.PI / 2;
+          bolt.position.set(pt[0], pt[1], 0);
+          frameGroup.add(bolt);
+        }
+        const shockDial = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.018, 10), matFoxBlue);
+        shockDial.position.set(shockFront[0] - 0.035, shockFront[1] + 0.028, 0.026);
+        shockDial.rotation.x = Math.PI / 2;
+        frameGroup.add(shockDial);
+      } else {
+        frameGroup.add(
+          makeTube([0, 0, 0.06], [bb[0], bb[1], 0.04], 0.020, matFrame),
+          makeTube([0, 0, -0.06], [bb[0], bb[1], -0.04], 0.020, matFrame),
+          makeTube([0, 0, 0.05], [seat[0], seat[1] - 0.08, 0.02], 0.017, matFrame),
+          makeTube([0, 0, -0.05], [seat[0], seat[1] - 0.08, -0.02], 0.017, matFrame)
+        );
+      }
+
+      // Main triangle + Head Tube + Fox Factory Suspension Fork + Handlebars
       frameGroup.add(
-        // Rear triangle (chainstays & seatstays)
-        makeTube([0, 0, 0.06], [bb[0], bb[1], 0.04], 0.020, matFrame),
-        makeTube([0, 0, -0.06], [bb[0], bb[1], -0.04], 0.020, matFrame),
-        makeTube([0, 0, 0.05], [seat[0], seat[1] - 0.08, 0.02], 0.017, matFrame),
-        makeTube([0, 0, -0.05], [seat[0], seat[1] - 0.08, -0.02], 0.017, matFrame),
-        // Main triangle (seat tube, down tube, top tube, head tube)
         makeTube(bb, seat, 0.027, matFrame),
-        makeTube(bb, [headBot[0] + fux * 0.022, headBot[1] + fuy * 0.022, 0], 0.031, matFrame),
-        makeTube([seat[0], seat[1] - 0.04, 0], [headTop[0] - fux * 0.025, headTop[1] - fuy * 0.025, 0], 0.025, matFrame),
+        makeTube(bb, [headBot[0] + fux * 0.022, headBot[1] + fuy * 0.022, 0], 0.032, matFrame),
+        makeTube([seat[0], seat[1] - 0.035, 0], [headTop[0] - fux * 0.025, headTop[1] - fuy * 0.025, 0], 0.026, matFrame),
         makeTube(headBot, headTop, 0.033, matFrame),
         makeTube(headTop, steererTop, 0.021, matDark),
         // Stem connecting steerer to handlebars
         makeTube(steererTop, bars, 0.019, matDark),
-        // Suspension fork: lower legs, upper gold stanchions, crown & arch
-        makeTube([wb, 0, 0.058], [forkMid[0], forkMid[1], 0.054], 0.024, matFork),
-        makeTube([wb, 0, -0.058], [forkMid[0], forkMid[1], -0.054], 0.024, matFork),
-        makeTube([forkMid[0], forkMid[1], 0.052], [headBot[0], headBot[1], 0.052], 0.018, matGold),
-        makeTube([forkMid[0], forkMid[1], -0.052], [headBot[0], headBot[1], -0.052], 0.018, matGold),
-        makeTube([forkArch[0], forkArch[1], -0.056], [forkArch[0], forkArch[1], 0.056], 0.016, matFork),
+        // Fox Factory Suspension Fork: Orange/Dark lower legs, wiper seals, gleaming Kashima Gold stanchions & arch
+        makeTube([wb, 0, 0.058], [forkMid[0], forkMid[1], 0.054], isTrail ? 0.026 : 0.024, lowerMat),
+        makeTube([wb, 0, -0.058], [forkMid[0], forkMid[1], -0.054], isTrail ? 0.026 : 0.024, lowerMat),
+        makeTube([forkMid[0], forkMid[1], 0.054], [forkSealTop[0], forkSealTop[1], 0.054], 0.027, matDark),
+        makeTube([forkMid[0], forkMid[1], -0.054], [forkSealTop[0], forkSealTop[1], -0.054], 0.027, matDark),
+        makeTube([forkSealTop[0], forkSealTop[1], 0.052], [headBot[0], headBot[1], 0.052], isTrail ? 0.020 : 0.018, stanchionMat),
+        makeTube([forkSealTop[0], forkSealTop[1], -0.052], [headBot[0], headBot[1], -0.052], isTrail ? 0.020 : 0.018, stanchionMat),
+        makeTube([forkArch[0], forkArch[1], -0.058], [forkArch[0], forkArch[1], 0.058], 0.017, lowerMat),
         // Wide MTB Handlebars + Lock-on Grips
         makeTube([bars[0], bars[1], -0.34], [bars[0], bars[1], 0.34], 0.015, matDark),
         makeTube([bars[0], bars[1], 0.20], [bars[0], bars[1], 0.35], 0.022, matGrip),
@@ -1129,17 +1208,24 @@
         makeTube([bars[0], bars[1], -0.19], [bars[0], bars[1], -0.205], 0.024, matHelmetStripe)
       );
 
-      // Fork crown block
-      const forkCrown = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.036, 0.138), matFork);
+      // Fork crown block + Fox Factory anodized blue top-cap dial
+      const forkCrown = new THREE.Mesh(new THREE.BoxGeometry(0.054, 0.038, 0.142), matFork);
       forkCrown.position.set(headBot[0], headBot[1], 0);
       forkCrown.rotation.z = forkAng;
       forkCrown.castShadow = true;
       frameGroup.add(forkCrown);
 
-      // Dropper seatpost + Saddle
-      const postHeight = currentBikeKey === "dirt" ? 0.045 : 0.085;
+      if (isTrail || isXco) {
+        const topCap = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.017, 0.018, 10), matFoxBlue);
+        topCap.position.set(headBot[0] + fux * 0.022, headBot[1] + fuy * 0.022, 0.052);
+        topCap.rotation.z = forkAng;
+        frameGroup.add(topCap);
+      }
+
+      // Dropper seatpost (Kashima Gold Transfer on Trail!) + Saddle
+      const postHeight = currentBikeKey === "dirt" ? 0.045 : 0.092;
       const saddlePos = [seat[0] - 0.018, seat[1] + postHeight, 0];
-      frameGroup.add(makeTube(seat, saddlePos, 0.016, matDark));
+      frameGroup.add(makeTube(seat, saddlePos, 0.016, isTrail ? matKashima : matDark));
       const saddle = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.046, 0.12), matDark);
       saddle.position.set(saddlePos[0] - 0.01, saddlePos[1] + 0.016, 0);
       saddle.castShadow = true;
@@ -1185,21 +1271,16 @@
       frontCaliper.position.set(wb - 0.065, 0.095, 0.052);
       frameGroup.add(rearCaliper, frontCaliper);
 
-      // Bike-specific details: Santa Cruz-style low rear shock + orange water bottle!
-      if (currentBikeKey === "trail") {
-        const shockA = [bb[0] + 0.04, bb[1] + 0.14, 0];
-        const shockB = [bb[0] + 0.24, bb[1] + 0.18, 0];
-        frameGroup.add(makeTube(shockA, shockB, 0.022, matFork));
-      }
+      // Water bottle tucked cleanly in the lower front triangle (below the Top Fuel rear shock)
       if (currentBikeKey === "trail" || currentBikeKey === "xco") {
         const dtDx = headBot[0] - bb[0], dtDy = headBot[1] - bb[1];
         const dtAng = Math.atan2(dtDy, dtDx);
         const bottleGroup = new THREE.Group();
-        const bottleBody = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.165, 10), matBottle);
-        const bottleCap = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.034, 0.036, 10), matDark);
-        bottleCap.position.y = 0.098;
+        const bottleBody = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.155, 10), matBottle);
+        const bottleCap = new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.032, 0.034, 10), matDark);
+        bottleCap.position.y = 0.092;
         bottleGroup.add(bottleBody, bottleCap);
-        bottleGroup.position.set(bb[0] + dtDx * 0.44 - Math.sin(dtAng) * 0.062, bb[1] + dtDy * 0.44 + Math.cos(dtAng) * 0.062, 0);
+        bottleGroup.position.set(bb[0] + dtDx * 0.40 - Math.sin(dtAng) * 0.058, bb[1] + dtDy * 0.40 + Math.cos(dtAng) * 0.058, 0);
         bottleGroup.rotation.z = dtAng - Math.PI / 2;
         frameGroup.add(bottleGroup);
       }
