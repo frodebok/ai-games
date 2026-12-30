@@ -2323,8 +2323,14 @@
           const sAng = Math.atan(tStart.slope);
           state.vx = 7.4 * Math.cos(sAng);
           state.vy = 7.4 * Math.sin(sAng);
-          state.phase = "rollin";
-          statusBanner.textContent = "Hold balansen!";
+          // Launch straight into manual from exact start line (no coasting/roll-in loophole!)
+          state.theta += 0.22;
+          state.omega = 0.95;
+          state.phase = "manual";
+          state.manualStartX = state.x;
+          audio.start();
+          statusBanner.style.opacity = "0";
+          hudDist.className = "dist-big";
         }
         return;
       }
