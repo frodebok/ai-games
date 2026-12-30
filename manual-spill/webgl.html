@@ -2290,7 +2290,7 @@
       const isNew = d > 0.5 && d > prevKnownBest + 0.01;
       const best = Math.max(loadBests()[currentBikeKey] || 0, prevKnownBest, d);
       hudBest.textContent = `${best.toFixed(1)} m`;
-      modalTitle.textContent = isNew ? "NY 3D-REKORD! 🏆" : reason;
+      modalTitle.textContent = isNew ? "NY REKORD! 🏆" : reason;
       modalDist.textContent = `${d.toFixed(1)} m`;
       modalStats.innerHTML = `Sykkel: <strong>${bike.name}</strong><br/>Toppfart: <strong>${Math.round(state.maxSpeedKmh)} km/t</strong> · Hopp landet: <strong>${state.airCount}</strong><br/>Din rekord: <strong>${best.toFixed(1)} m</strong>`;
       lbStatus.textContent = "";
