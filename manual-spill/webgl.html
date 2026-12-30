@@ -2600,17 +2600,43 @@
       }
 
       if (state.phase === "failed") {
-        state.vx *= Math.pow(0.12, dt);
+        state.vx *= Math.pow(0.06, dt);
         state.x += state.vx * dt;
         const rg = terrain.sample(state.x);
         state.y = rg.y + bike.wheelRadius;
-        // Keep front wheel cleanly ABOVE the ground while coasting to a stop (no clipping!)
+        // Keep BOTH front wheel AND rider's back/helmet/hips cleanly ON TOP of the trail while sliding to a stop!
         for (let iter = 0; iter < 2; iter++) {
           const fx = state.x + bike.wheelbase * Math.cos(state.theta);
           const fg = terrain.sample(fx);
           const dy = (fg.y + bike.wheelRadius) - state.y;
           const minTheta = Math.asin(Math.max(-0.98, Math.min(0.98, dy / bike.wheelbase)));
           if (state.theta < minTheta) state.theta = minTheta;
+        }
+        const wb = bike.wheelbase, bbX = wb * 0.37, bbY = -0.02, barX = wb * 0.79, barY = wb * 0.57;
+        const postH = currentBikeKey === "dirt" ? 0.030 : 0.046;
+        const sadX = wb * 0.295 - 0.020, sadTopY = wb * 0.31 + postH + 0.038;
+        let hipX = bbX + state.rx * 0.44 - 0.06, hipY = bbY + 0.56 + state.ry * 0.24;
+        const sadDx = Math.abs(hipX - sadX);
+        if (sadDx < 0.24) {
+          const minOver = sadTopY + 0.085 + Math.cos((sadDx / 0.24) * (Math.PI * 0.5)) * 0.065;
+          if (hipY < minOver) hipY = minOver;
+        }
+        const hDist = Math.hypot(hipX - bbX, hipY - bbY);
+        if (hDist > 0.84) { hipX = bbX + ((hipX - bbX) / hDist) * 0.84; hipY = bbY + ((hipY - bbY) / hDist) * 0.84; }
+        let shX = hipX + 0.30 + state.rx * 0.08, shY = hipY + 0.36 + state.ry * 0.08;
+        const sDist = Math.hypot(shX - barX, shY - barY);
+        if (sDist > 0.65) { shX = barX + ((shX - barX) / sDist) * 0.65; shY = barY + ((shY - barY) / sDist) * 0.65; }
+        const pts = [[shX + 0.085, shY + 0.185, 0.14], [shX, shY, 0.135], [hipX, hipY, 0.115], [sadX, sadTopY, 0.045]];
+        for (let iter = 0; iter < 8; iter++) {
+          const cosT = Math.cos(state.theta), sinT = Math.sin(state.theta);
+          let clipped = false;
+          for (const [lx, ly, rad] of pts) {
+            const wx = state.x + lx * cosT - ly * sinT;
+            const wy = state.y + lx * sinT + ly * cosT;
+            if (wy - rad < terrain.sample(wx).y) { clipped = true; break; }
+          }
+          if (!clipped) break;
+          state.theta -= 0.025;
         }
         state.wheelSpin += (state.vx / bike.wheelRadius) * dt;
         return;
