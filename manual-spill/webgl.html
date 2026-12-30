@@ -395,31 +395,95 @@
     class BikeAudio {
       constructor() {
         this.ctx = null; this.tickAcc = 0; this.musicOn = true; this.musicTimer = null; this.step = 0;
-        this.noiseBuf = null; this.distCurve = null; this.rockBus = null;
+        this.noiseBuf = null; this.distCurve = null; this.rockBus = null; this.reverbSend = null;
+        this.windGain = null; this.windFilter = null;
       }
       init() {
         if (!this.ctx) {
           const AC = window.AudioContext || window.webkitAudioContext;
           if (AC) {
             this.ctx = new AC();
-            // White noise buffer for punchy rock snare & hi-hats
-            const len = Math.floor(this.ctx.sampleRate * 0.18);
-            this.noiseBuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+            const sr = this.ctx.sampleRate;
+            // Short noise buffer for crisp drums & percussion
+            const len = Math.floor(sr * 0.18);
+            this.noiseBuf = this.ctx.createBuffer(1, len, sr);
             const d = this.noiseBuf.getChannelData(0);
             for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+
             // Warm tube-overdrive waveshaper curve for crunchy power-chord guitar
             this.distCurve = new Float32Array(256);
             for (let i = 0; i < 256; i++) {
               const x = (i * 2) / 256 - 1;
-              this.distCurve[i] = Math.tanh(x * 5.5);
+              this.distCurve[i] = Math.tanh(x * 5.2);
             }
+
+            // Master music bus + lush stereo procedural reverb (makes strings, wind & guitars sound cinematic!)
             this.rockBus = this.ctx.createGain();
-            this.rockBus.gain.value = 0.42;
+            this.rockBus.gain.value = 0.44;
             this.rockBus.connect(this.ctx.destination);
+
+            const revLen = Math.floor(sr * 2.1);
+            const revBuf = this.ctx.createBuffer(2, revLen, sr);
+            for (let ch = 0; ch < 2; ch++) {
+              const rd = revBuf.getChannelData(ch);
+              for (let i = 0; i < revLen; i++) {
+                rd[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / revLen, 2.6);
+              }
+            }
+            const convolver = this.ctx.createConvolver();
+            convolver.buffer = revBuf;
+            const revLP = this.ctx.createBiquadFilter();
+            revLP.type = "lowpass"; revLP.frequency.value = 2800;
+            this.reverbSend = this.ctx.createGain();
+            this.reverbSend.gain.value = 0.38;
+            this.reverbSend.connect(convolver);
+            convolver.connect(revLP);
+            revLP.connect(this.rockBus);
+
+            // Continuous cold alpine mountain wind (pink-filtered looping noise!)
+            const wLen = Math.floor(sr * 3.0);
+            const wBuf = this.ctx.createBuffer(1, wLen, sr);
+            const wd = wBuf.getChannelData(0);
+            let b0 = 0, b1 = 0, b2 = 0;
+            for (let i = 0; i < wLen; i++) {
+              const white = Math.random() * 2 - 1;
+              b0 = 0.997 * b0 + white * 0.029;
+              b1 = 0.985 * b1 + white * 0.032;
+              b2 = 0.950 * b2 + white * 0.048;
+              wd[i] = (b0 + b1 + b2 + white * 0.02) * 1.4;
+            }
+            const windSrc = this.ctx.createBufferSource();
+            windSrc.buffer = wBuf; windSrc.loop = true;
+            this.windFilter = this.ctx.createBiquadFilter();
+            this.windFilter.type = "bandpass";
+            this.windFilter.frequency.value = 520;
+            this.windFilter.Q.value = 2.4;
+            this.windGain = this.ctx.createGain();
+            this.windGain.gain.value = 0.001;
+            windSrc.connect(this.windFilter);
+            this.windFilter.connect(this.windGain);
+            this.windGain.connect(this.rockBus);
+            this.windGain.connect(this.reverbSend);
+            windSrc.start();
           }
         }
         if (this.ctx && this.ctx.state === "suspended") this.ctx.resume();
         if (this.musicOn && !this.musicTimer && this.ctx) this.startRockLoop();
+      }
+      updateWind(zone, kmh) {
+        if (!this.ctx || !this.windGain || !this.windFilter) return;
+        const now = this.ctx.currentTime;
+        if (!this.musicOn) {
+          this.windGain.gain.setTargetAtTime(0.0001, now, 0.15);
+          return;
+        }
+        // Cold howling wind on the 0-50m alpine summit, softening in the sheltered forest!
+        const baseVol = [0.22, 0.08, 0.025, 0.04, 0.12][zone % 5];
+        const speedBoost = Math.min(0.10, kmh * 0.0016);
+        const gust = 0.85 + 0.25 * Math.sin(now * 0.75) + 0.12 * Math.sin(now * 1.9);
+        this.windGain.gain.setTargetAtTime((baseVol + speedBoost) * gust, now, 0.25);
+        const baseFreq = [560, 440, 320, 380, 640][zone % 5];
+        this.windFilter.frequency.setTargetAtTime(baseFreq + kmh * 4.5 + Math.sin(now * 0.6) * 140, now, 0.25);
       }
       playKick() {
         const now = this.ctx.currentTime;
@@ -480,17 +544,18 @@
       playLeadNote(freq, dur = 0.24) {
         const now = this.ctx.currentTime;
         const shaper = this.ctx.createWaveShaper(); shaper.curve = this.distCurve;
-        const bp = this.ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 1850; bp.Q.value = 0.7;
+        const bp = this.ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 1750; bp.Q.value = 0.65;
         const g = this.ctx.createGain();
         g.gain.setValueAtTime(0.001, now);
-        g.gain.linearRampToValueAtTime(0.105, now + 0.012);
+        g.gain.linearRampToValueAtTime(0.095, now + 0.015);
         g.gain.exponentialRampToValueAtTime(0.001, now + dur);
         const o = this.ctx.createOscillator();
         o.type = "sawtooth";
         o.frequency.setValueAtTime(freq, now);
-        // Subtle rock vibrato on longer lead notes
-        o.frequency.linearRampToValueAtTime(freq * 1.006, now + dur * 0.6);
-        o.connect(shaper); shaper.connect(bp); bp.connect(g); g.connect(this.rockBus);
+        o.frequency.linearRampToValueAtTime(freq * 1.007, now + dur * 0.6);
+        o.connect(shaper); shaper.connect(bp); bp.connect(g);
+        g.connect(this.rockBus);
+        if (this.reverbSend) g.connect(this.reverbSend);
         o.start(now); o.stop(now + dur + 0.02);
       }
       playCrash() {
@@ -498,123 +563,174 @@
         const src = this.ctx.createBufferSource(); src.buffer = this.noiseBuf;
         const hp = this.ctx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 4200;
         const g = this.ctx.createGain();
-        g.gain.setValueAtTime(0.16, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
-        src.connect(hp); hp.connect(g); g.connect(this.rockBus); src.start(now); src.stop(now + 0.36);
+        g.gain.setValueAtTime(0.15, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+        src.connect(hp); hp.connect(g); g.connect(this.rockBus); src.start(now); src.stop(now + 0.40);
       }
-      playCleanPluck(freq, dur = 0.42, vol = 0.11) {
+      playStringPad(notes, dur = 1.9, vol = 0.048) {
+        // Lush slow-bowed alpine string ensemble (detuned warm oscillators + sweeping lowpass + stereo reverb)
+        const now = this.ctx.currentTime;
+        const lp = this.ctx.createBiquadFilter();
+        lp.type = "lowpass";
+        lp.frequency.setValueAtTime(380, now);
+        lp.frequency.linearRampToValueAtTime(1450, now + dur * 0.45);
+        lp.frequency.exponentialRampToValueAtTime(480, now + dur);
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(0.0008, now);
+        g.gain.linearRampToValueAtTime(vol, now + Math.min(0.45, dur * 0.32));
+        g.gain.setValueAtTime(vol * 0.85, now + dur * 0.68);
+        g.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+        lp.connect(g);
+        g.connect(this.rockBus);
+        if (this.reverbSend) g.connect(this.reverbSend);
+        for (const hz of notes) {
+          for (const detune of [-5.5, 5.5]) {
+            const o = this.ctx.createOscillator();
+            o.type = "sawtooth";
+            o.frequency.setValueAtTime(hz, now);
+            o.detune.setValueAtTime(detune, now);
+            o.connect(lp);
+            o.start(now);
+            o.stop(now + dur + 0.05);
+          }
+        }
+      }
+      playAlpineBell(freq, dur = 1.15, vol = 0.055) {
+        // Delicate crystalline summit / aurora chime
         const now = this.ctx.currentTime;
         const o1 = this.ctx.createOscillator(), o2 = this.ctx.createOscillator();
-        const lp = this.ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 1800;
         const g = this.ctx.createGain();
-        o1.type = "triangle"; o1.frequency.setValueAtTime(freq, now);
+        o1.type = "sine"; o1.frequency.setValueAtTime(freq, now);
         o2.type = "sine"; o2.frequency.setValueAtTime(freq * 2.0, now);
+        const g2 = this.ctx.createGain(); g2.gain.value = 0.22;
+        g.gain.setValueAtTime(0.0008, now);
+        g.gain.linearRampToValueAtTime(vol, now + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.0006, now + dur);
+        o1.connect(g); o2.connect(g2); g2.connect(g);
+        g.connect(this.rockBus);
+        if (this.reverbSend) g.connect(this.reverbSend);
+        o1.start(now); o2.start(now); o1.stop(now + dur + 0.04); o2.stop(now + dur + 0.04);
+      }
+      playAcousticPluck(freq, dur = 0.55, vol = 0.11) {
+        // Warm summery acoustic guitar pluck with bright pick transient rolling into woody warmth
+        const now = this.ctx.currentTime;
+        const lp = this.ctx.createBiquadFilter();
+        lp.type = "lowpass";
+        lp.frequency.setValueAtTime(3200, now);
+        lp.frequency.exponentialRampToValueAtTime(680, now + dur * 0.65);
+        const g = this.ctx.createGain();
         g.gain.setValueAtTime(0.001, now);
-        g.gain.linearRampToValueAtTime(vol, now + 0.012);
+        g.gain.linearRampToValueAtTime(vol, now + 0.007);
         g.gain.exponentialRampToValueAtTime(0.0008, now + dur);
-        o1.connect(lp); o2.connect(lp); lp.connect(g); g.connect(this.rockBus);
-        o1.start(now); o2.start(now); o1.stop(now + dur + 0.02); o2.stop(now + dur + 0.02);
+        const o1 = this.ctx.createOscillator(), o2 = this.ctx.createOscillator();
+        o1.type = "triangle"; o1.frequency.setValueAtTime(freq, now);
+        o2.type = "sawtooth"; o2.frequency.setValueAtTime(freq, now);
+        const g2 = this.ctx.createGain(); g2.gain.value = 0.28;
+        o1.connect(lp); o2.connect(g2); g2.connect(lp);
+        lp.connect(g);
+        g.connect(this.rockBus);
+        if (this.reverbSend) g.connect(this.reverbSend);
+        o1.start(now); o2.start(now); o1.stop(now + dur + 0.03); o2.stop(now + dur + 0.03);
       }
       startRockLoop() {
         if (this.musicTimer) return;
-        // Adaptive 4-stage soundtrack ramping every 50m of manual:
-        // Stage 0 (0-50m):   Warm clean guitar arpeggio + soft bass
-        // Stage 1 (50-100m): Driving drums + bass groove + clean melody
-        // Stage 2 (100-150m): Overdriven power-chord rock + chorus lead
-        // Stage 3 (150m+):   Full-send shred solo + faster tempo!
-        const E2 = 82.41, Fs2 = 92.50, G2 = 98.00, A2 = 110.00, B2 = 123.47, C3 = 130.81, D3 = 146.83;
-        const E3 = 164.81, G3 = 196.00, A3 = 220.00, B3 = 246.94, C4 = 261.63, D4 = 293.66;
-        const E4 = 329.63, Fs4 = 369.99, G4 = 392.00, A4 = 440.00, B4 = 493.88, D5 = 587.33, E5 = 659.25;
+        // Terrain-Adaptive 5-Zone Soundtrack (D minor / F major cinematic arc — 8-bar progression!):
+        // Zone 0 (0-50m · Over tregrensa):     Cold alpine wind + lush slow strings + crystal summit bells
+        // Zone 1 (50-100m · Tregrensa):        Warm summer acoustic guitar arpeggios + strings + light groove
+        // Zone 2 (100-150m · Tett Granskog):   Driving drums + bass + crunchy rhythm guitar + strings
+        // Zone 3 (150-200m · Høstskog):        Full downhill rock power chords + soaring electric lead guitar
+        // Zone 4 (200m+ · Nordlys-natt):       Epic aurora finale — soaring strings, chimes, shred lead & fast drums
+        const D2 = 73.42, F2 = 87.31, G2 = 98.00, A2 = 110.00, Bb2 = 116.54, C3 = 130.81, D3 = 146.83;
+        const F3 = 174.61, G3 = 196.00, A3 = 220.00, Bb3 = 233.08, C4 = 261.63, D4 = 293.66;
+        const E4 = 329.63, F4 = 349.23, G4 = 392.00, A4 = 440.00, Bb4 = 466.16, C5 = 523.25, D5 = 587.33, F5 = 698.46;
 
-        const cleanArp = [
-          E3, B3, E4, G4, B3, E4, G4, B4,  C4, G3, C4, E4, G4, E4, C4, G3,
-          G3, D4, G4, B4, D4, G4, B4, D5,  D4, A3, D4, Fs4, A4, Fs4, D4, A3,
+        // 8-bar cinematic progression (each bar = 8 eighth-notes = 64 steps total!)
+        // Dm | Bb | F | C | Dm | C | Gm | A
+        const barRoots = [D2, Bb2 * 0.5, F2, C3 * 0.5, D2, C3 * 0.5, G2, A2];
+        const barStrings = [
+          [D3, A3, F4], [Bb3 * 0.5, F3, D4], [F3, C4, A4], [C3, G3, E4],
+          [D3, A3, F4], [C3, G3, E4], [G3, D4, Bb4], [A3, E4, C5 * 0.9439], // A major (C#5) tension!
         ];
-        const verseChords = [
-          E2, E2, E2, G2, E2, E2, A2, G2,  E2, E2, E2, G2, A2, A2, G2, E2,
-          G2, G2, G2, A2, G2, G2, B2, A2,  A2, A2, B2, B2, D3, B2, A2, G2,
+        const summitBells = [
+          A4, 0, 0, F5, 0, 0, D5, 0,   D5, 0, 0, Bb4, 0, 0, F4, 0,
+          C5, 0, 0, A4, 0, 0, F4, 0,   G4, 0, 0, E4,  0, 0, C5, 0,
+          A4, 0, 0, D5, 0, 0, F5, 0,   E4, 0, 0, G4,  0, 0, C5, 0,
+          Bb4, 0, 0, G4, 0, 0, D5, 0,  A4, 0, 0, 0,   E4, 0, 0, 0,
         ];
-        const chorusChords = [
-          C3, C3, C3, C3, D3, D3, D3, D3,  E2, E2, E2, E2, G2, G2, D3, D3,
-          C3, C3, C3, C3, D3, D3, D3, D3,  B2, B2, B2, B2, B2, A2, G2, Fs2,
+        const summerArp = [
+          D3, A3, D4, F4, A4, F4, D4, A3,   Bb3 * 0.5, F3, Bb3, D4, F4, D4, Bb3, F3,
+          F3, C4, F4, A4, C5, A4, F4, C4,   C3, G3, C4, E4, G4, E4, C4, G3,
+          D3, A3, D4, F4, A4, F4, D4, A3,   C3, G3, C4, E4, G4, E4, C4, G3,
+          G3, D4, G4, Bb4, D5, Bb4, G4, D4, A3, E4, A4, G4, F4, E4, D4, C4,
         ];
-        const breakChords = [
-          A2, 0, A2, 0, G2, 0, G2, 0,      Fs2, 0, Fs2, 0, E2, E2, G2, E2,
-          A2, 0, A2, 0, B2, 0, B2, 0,      D3, 0, B2, 0, A2, G2, Fs2, G2,
+        const rockLead = [
+          D4, 0, F4, 0, A4, 0, G4, F4,      Bb4, 0, A4, G4, F4, 0, D4, 0,
+          F4, 0, A4, 0, C5, 0, Bb4, A4,     G4, 0, F4, E4, C4, 0, 0, 0,
+          D5, 0, C5, A4, D5, 0, C5, A4,     G4, A4, C5, A4, G4, F4, E4, 0,
+          Bb4, 0, A4, G4, D5, 0, Bb4, G4,   A4, 0, G4, F4, E4, 0, A4, 0,
         ];
-        const chords128 = [...verseChords, ...chorusChords, ...breakChords, ...chorusChords];
 
-        const chorusLead = [
-          E4, 0, G4, 0, A4, 0, G4, E4,     B4, 0, A4, G4, E4, 0, 0, 0,
-          G4, 0, A4, 0, B4, 0, D5, B4,     A4, 0, G4, Fs4, E4, 0, 0, 0,
-        ];
-        const soloLead = [
-          E5, 0, D5, B4, E5, 0, D5, B4,    A4, B4, D5, B4, A4, G4, E4, 0,
-          G4, A4, B4, D5, E5, 0, E5, D5,   B4, A4, G4, A4, B4, 0, E5, 0,
-        ];
-
-        this.lastStage = 0;
+        this.lastZone = 0;
         const tick = () => {
           if (!this.musicOn) {
+            this.updateWind(0, 0);
             this.musicTimer = setTimeout(tick, 220);
             return;
           }
           const dist = (typeof state !== "undefined" && state.phase === "manual") ? (state.manualDist || 0) : 0;
-          const stage = Math.min(3, Math.floor(dist / 50)); // 0: 0-50m, 1: 50-100m, 2: 100-150m, 3: 150m+
-          const stepMs = [215, 190, 168, 150][stage];
+          const kmh = (typeof state !== "undefined" && state.phase === "manual") ? Math.hypot(state.vx || 0, state.vy || 0) * 3.6 : 0;
+          const zone = Math.floor(dist / 50) % 5; // 0: Summit, 1: Treeline, 2: Forest, 3: Autumn Rock, 4: Aurora Finale
+          const stepMs = [235, 200, 176, 158, 146][zone];
+          this.updateWind(zone, kmh);
 
           if (this.ctx && this.ctx.state === "running") {
-            const s = this.step % 128;
-            const section = Math.floor(s / 32);
-            const local = s % 32;
+            const s = this.step % 64;
+            const bar = Math.floor(s / 8);
             const barStep = s % 8;
+            const root = barRoots[bar];
 
-            // Crash cymbal whenever you cross a 50m intensity milestone!
-            if (stage > this.lastStage) this.playCrash();
-            this.lastStage = stage;
+            if (zone > this.lastZone && zone >= 2) this.playCrash();
+            this.lastZone = zone;
 
-            if (stage === 0) {
-              // 0-50m: Calm, pretty clean guitar arpeggio + gentle root bass
-              this.playCleanPluck(cleanArp[local], 0.52, 0.12);
-              if (barStep === 0) {
-                const roots = [E2, C3 * 0.5, G2, D3 * 0.5];
-                this.playCleanPluck(roots[Math.floor(local / 8)], 0.9, 0.11);
-              }
-            } else if (stage === 1) {
-              // 50-100m: Rhythm builds! Clean melody + steady rock beat & bass
-              this.playCleanPluck(cleanArp[local], 0.36, 0.11);
-              if (barStep === 0 || barStep === 4) this.playKick();
+            if (zone === 0) {
+              // 0-50m · OVER TREGRENSA: Cold alpine wind + airy orchestral strings + crystal chimes
+              if (barStep === 0) this.playStringPad(barStrings[bar], (stepMs * 8.4) / 1000, 0.055);
+              if (summitBells[s] > 0) this.playAlpineBell(summitBells[s], 1.35, 0.052);
+            } else if (zone === 1) {
+              // 50-100m · TREGRENSA: Warm summery acoustic guitar arpeggios + soft strings + light pulse
+              if (barStep === 0) this.playStringPad(barStrings[bar], (stepMs * 8.2) / 1000, 0.036);
+              this.playAcousticPluck(summerArp[s], 0.52, 0.115);
+              if (barStep === 0) this.playKick();
+              if (barStep === 4) this.playHat(false);
+              if (barStep === 0 || barStep === 4) this.playAcousticPluck(root * 2, 0.65, 0.09);
+            } else if (zone === 2) {
+              // 100-150m · TETT GRANSKOG: Energy ramps up! Full drums + bass + crunchy rhythm guitar + strings
+              if (barStep === 0) this.playStringPad(barStrings[bar], (stepMs * 8.0) / 1000, 0.032);
+              if (barStep === 0 || barStep === 4 || barStep === 5) this.playKick();
               if (barStep === 2 || barStep === 6) this.playSnare();
               this.playHat(barStep === 7);
               if (barStep === 0 || barStep === 3 || barStep === 6) {
-                const roots = [E2, C3 * 0.5, G2, D3 * 0.5];
-                this.playCleanPluck(roots[Math.floor(local / 8)], 0.35, 0.14);
+                this.playPowerChord(root * 2, barStep === 0 ? 0.28 : 0.15, barStep === 0);
               }
+              if (barStep % 2 === 0) this.playAcousticPluck(summerArp[s], 0.30, 0.075);
+            } else if (zone === 3) {
+              // 150-200m · HØSTSKOG & SOLNEDGANG: Full Downhill Rock anthem + electric lead guitar!
+              if (s === 0 || s === 32) this.playCrash();
+              if (barStep === 0 || barStep === 4 || barStep === 5) this.playKick();
+              if (barStep === 2 || barStep === 6) this.playSnare();
+              this.playHat(barStep === 7);
+              const accent = barStep === 0 || barStep === 4;
+              this.playPowerChord(root * 2, accent ? 0.26 : 0.13, accent);
+              if (rockLead[s] > 0) this.playLeadNote(rockLead[s], 0.28);
             } else {
-              // 100m+ (Stage 2) & 150m+ (Stage 3): Full Downhill Rock & Shred Solo!
-              if (local === 0) this.playCrash();
-              if (local >= 28) {
-                if (local % 2 === 0) this.playSnare(); else this.playKick();
-              } else if (section === 2 && stage === 2) {
-                if (barStep === 0 || barStep === 5) this.playKick();
-                if (barStep === 4) this.playSnare();
-                if (barStep % 2 === 0) this.playHat(barStep === 6);
-              } else {
-                if (barStep === 0 || barStep === 4 || barStep === 5 || (stage === 3 && barStep === 7)) this.playKick();
-                if (barStep === 2 || barStep === 6) this.playSnare();
-                this.playHat(barStep === 7);
-              }
-              const root = chords128[s];
-              if (root > 0) {
-                const isOpen = (section === 1 || section === 3 || stage === 3) ? (barStep % 4 === 0) : (barStep === 0 || barStep === 3 || barStep === 6);
-                this.playPowerChord(root, isOpen ? 0.28 : 0.13, isOpen);
-              }
-              if (stage === 3 && soloLead[local] > 0) {
-                this.playLeadNote(soloLead[local], 0.22);
-              } else if (section === 1 && chorusLead[local] > 0) {
-                this.playLeadNote(chorusLead[local], 0.26);
-              } else if (section === 3 && soloLead[local] > 0) {
-                this.playLeadNote(soloLead[local], 0.24);
-              }
+              // 200m+ · NORDLYS-NATT: Epic finale — soaring strings + aurora chimes + shred lead + fast drums!
+              if (s === 0 || s === 32) this.playCrash();
+              if (barStep === 0) this.playStringPad(barStrings[bar], (stepMs * 8.2) / 1000, 0.048);
+              if (barStep === 0 || barStep === 3 || barStep === 4 || barStep === 7) this.playKick();
+              if (barStep === 2 || barStep === 6) this.playSnare();
+              this.playHat(barStep === 7);
+              this.playPowerChord(root * 2, barStep % 4 === 0 ? 0.24 : 0.12, barStep % 4 === 0);
+              if (rockLead[s] > 0) this.playLeadNote(rockLead[s], 0.24);
+              if (summitBells[s] > 0) this.playAlpineBell(summitBells[s] * 1.0, 0.9, 0.042);
             }
             this.step++;
           }
