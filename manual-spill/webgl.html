@@ -266,6 +266,7 @@
       <button class="pill-btn active" data-bike="trail">🚵 Stisykkel</button>
       <button class="pill-btn" data-bike="xco">⚡ XCO</button>
       <button class="pill-btn" data-bike="dirt">🔥 Dirt</button>
+      <button class="pill-btn" id="btnNickname" title="Bytt kallenavn">👤 Velg navn</button>
       <button class="pill-btn" id="btnLeaderboard" title="Felles toppliste">🏆</button>
       <button class="pill-btn active" id="btnMusic" title="Slå av/på rockemusikk (M)">🎸</button>
       <button class="pill-btn" id="btnRestart">↻</button>
@@ -312,16 +313,26 @@
       <h2 id="modalTitle">Forhjulet tok nedi!</h2>
       <div class="modal-dist" id="modalDist">0.0 m</div>
       <div class="modal-stats" id="modalStats"></div>
-      <div class="lb-form" id="lbForm">
-        <input class="lb-input" id="lbNameInput" type="text" maxlength="24" placeholder="Ditt navn..." autocomplete="nickname" />
-        <button class="lb-submit" id="lbSubmitBtn" type="button">Lagre 🏆</button>
-      </div>
       <div class="lb-status" id="lbStatus"></div>
       <div class="lb-box">
-        <div class="lb-title"><span>🌍 Felles toppliste (Topp 5)</span><span id="lbOnlineTag">Supabase</span></div>
+        <div class="lb-title"><span>🌍 Felles toppliste (Topp 5)</span><span id="lbOnlineTag">Auto-lagring</span></div>
         <div class="lb-list" id="modalLbList"><div class="lb-empty">Laster toppliste...</div></div>
       </div>
       <button class="btn-go" id="btnRetryModal">Kjør igjen (Enter / Trykk)</button>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="nicknameModal">
+    <div class="modal-card">
+      <h2>👤 Velg kallenavn</h2>
+      <div class="modal-stats" style="margin-bottom:12px;">
+        Huskes på denne enheten slik at nye rekorder lagres automatisk på felles toppliste. Du kan bytte navn når som helst.
+      </div>
+      <div class="lb-form">
+        <input class="lb-input" id="nickInput" type="text" maxlength="24" placeholder="F.eks. Frode, Sigmund..." autocomplete="nickname" />
+      </div>
+      <div class="lb-status" id="nickErr" style="color:#ff8585;"></div>
+      <button class="btn-go" id="btnSaveNick" type="button">Lagre &amp; Kjør 🚵</button>
     </div>
   </div>
 
@@ -339,7 +350,7 @@
 
   <script type="module">
     import * as THREE from "https://unpkg.com/three@0.170.0/build/three.module.js";
-    import { fetchLeaderboard, submitScore, getPlayerName } from "../shared/highscores.js";
+    import { fetchLeaderboard, submitScore, getPlayerName, setPlayerName } from "../shared/highscores.js";
 
     // =========================================================================
     // AUDIO SYNTH
@@ -1491,19 +1502,44 @@
     const brakeFill = document.getElementById("brakeFill");
     const gameOverModal = document.getElementById("gameOverModal");
     const leaderboardModal = document.getElementById("leaderboardModal");
+    const nicknameModal = document.getElementById("nicknameModal");
+    const btnNickname = document.getElementById("btnNickname");
+    const nickInput = document.getElementById("nickInput");
+    const nickErr = document.getElementById("nickErr");
+    const btnSaveNick = document.getElementById("btnSaveNick");
     const modalTitle = document.getElementById("modalTitle");
     const modalDist = document.getElementById("modalDist");
     const modalStats = document.getElementById("modalStats");
-    const lbForm = document.getElementById("lbForm");
-    const lbNameInput = document.getElementById("lbNameInput");
-    const lbSubmitBtn = document.getElementById("lbSubmitBtn");
     const lbStatus = document.getElementById("lbStatus");
     const modalLbList = document.getElementById("modalLbList");
     const fullLbList = document.getElementById("fullLbList");
     const GAME_ID = "manual-3d";
     let scoreSubmittedThisRun = false;
 
-    lbNameInput.value = getPlayerName();
+    function updateNicknameBadge() {
+      const name = getPlayerName();
+      btnNickname.textContent = name ? `👤 ${name}` : "👤 Velg navn";
+    }
+    function openNicknameModal(canDismiss = true) {
+      nickInput.value = getPlayerName();
+      nickErr.textContent = "";
+      nicknameModal.dataset.dismiss = canDismiss ? "1" : "0";
+      nicknameModal.classList.add("show");
+      setTimeout(() => { nickInput.focus(); nickInput.select(); }, 40);
+    }
+    function saveNicknameFromModal() {
+      const clean = setPlayerName(nickInput.value);
+      if (!clean) {
+        nickErr.textContent = "Skriv inn et kallenavn først.";
+        nickInput.focus();
+        return;
+      }
+      updateNicknameBadge();
+      nicknameModal.classList.remove("show");
+      if (state && typeof state.manualDist === "number") updateChaseHUD(state.manualDist, false);
+    }
+    updateNicknameBadge();
+    if (!getPlayerName()) openNicknameModal(false);
 
     function renderLeaderboardInto(el, rows, maxRows) {
       el.textContent = "";
@@ -1614,45 +1650,54 @@
       if (state && typeof state.manualDist === "number") updateChaseHUD(state.manualDist, false);
     }
 
-    async function handleScoreSubmit() {
+    async function autoSaveScore(dist) {
       if (scoreSubmittedThisRun) return;
-      const name = lbNameInput.value.trim();
-      if (!name) {
-        lbStatus.style.color = "#ff8585";
-        lbStatus.textContent = "Skriv inn navnet ditt først.";
-        lbNameInput.focus();
+      const name = getPlayerName();
+      if (!name || dist < 3.0) return;
+
+      const myEntry = globalLeaderboard.find((r) => (r.player_name || "").trim().toLowerCase() === name.toLowerCase());
+      const myOnlineBest = myEntry ? Number(myEntry.score) : 0;
+      if (myEntry && dist <= myOnlineBest + 0.01) {
+        lbStatus.style.color = "var(--muted)";
+        lbStatus.textContent = `Din rekord på topplisten (${name}): ${myOnlineBest.toFixed(1)} m`;
         return;
       }
-      lbSubmitBtn.disabled = true;
+
+      scoreSubmittedThisRun = true;
       lbStatus.style.color = "var(--muted)";
-      lbStatus.textContent = "Lagrer til topplisten...";
-      const res = await submitScore(GAME_ID, name, state.manualDist, {
+      lbStatus.textContent = `Lagrer ny rekord for ${name}...`;
+      const res = await submitScore(GAME_ID, name, dist, {
         bike: currentBikeKey,
         max_speed: Math.round(state.maxSpeedKmh),
         air_count: state.airCount,
       });
       if (res.ok) {
-        scoreSubmittedThisRun = true;
         if (res.improved === false) {
-          lbSubmitBtn.textContent = "Allerede bedre";
           lbStatus.style.color = "var(--muted)";
-          lbStatus.textContent = `Du har allerede ${res.existingBest.toFixed(1)} m på topplisten!`;
+          lbStatus.textContent = `Din rekord på topplisten (${name}): ${res.existingBest.toFixed(1)} m`;
         } else {
-          lbSubmitBtn.textContent = "Lagret ✓";
           lbStatus.style.color = "var(--green)";
-          lbStatus.textContent = "Ny personlig rekord på felles toppliste! 🎉";
+          lbStatus.textContent = `🏆 Ny rekord lagret automatisk for ${name}!`;
           await refreshLeaderboard();
         }
       } else {
-        lbSubmitBtn.disabled = false;
+        scoreSubmittedThisRun = false;
         lbStatus.style.color = "#ff8585";
-        lbStatus.textContent = res.error || "Kunne ikke lagre.";
+        lbStatus.textContent = res.error || "Kunne ikke lagre (offline).";
       }
     }
 
-    lbSubmitBtn.addEventListener("click", handleScoreSubmit);
-    lbNameInput.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") { e.preventDefault(); handleScoreSubmit(); }
+    btnNickname.addEventListener("click", (e) => {
+      e.target.blur();
+      openNicknameModal(true);
+    });
+    btnSaveNick.addEventListener("click", saveNicknameFromModal);
+    nickInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); saveNicknameFromModal(); }
+      if (e.key === "Escape" && nicknameModal.dataset.dismiss === "1") nicknameModal.classList.remove("show");
+    });
+    nicknameModal.addEventListener("click", (e) => {
+      if (e.target === nicknameModal && nicknameModal.dataset.dismiss === "1") nicknameModal.classList.remove("show");
     });
     document.getElementById("btnLeaderboard").addEventListener("click", (e) => {
       e.target.blur();
@@ -1708,6 +1753,7 @@
 
     window.addEventListener("keydown", (e) => {
       if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+      if (nicknameModal.classList.contains("show")) return;
       if (["Space","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.code)) e.preventDefault();
       audio.init();
       if (e.code === "ArrowLeft" || e.code === "KeyA") input.keys.left = true;
@@ -1807,23 +1853,8 @@
       modalTitle.textContent = isNew ? "NY 3D-REKORD! 🏆" : reason;
       modalDist.textContent = `${d.toFixed(1)} m`;
       modalStats.innerHTML = `Sykkel: <strong>${bike.name}</strong><br/>Toppfart: <strong>${Math.round(state.maxSpeedKmh)} km/t</strong> · Hopp landet: <strong>${state.airCount}</strong><br/>Din rekord: <strong>${best.toFixed(1)} m</strong>`;
-      const myName = lbNameInput.value.trim().toLowerCase();
-      const myEntry = myName ? globalLeaderboard.find((r) => (r.player_name || "").trim().toLowerCase() === myName) : null;
-      const myOnlineBest = myEntry ? Number(myEntry.score) : 0;
-      if (d >= 3.0 && (!myEntry || d > myOnlineBest + 0.01)) {
-        lbForm.style.display = "flex";
-        lbSubmitBtn.disabled = false;
-        lbSubmitBtn.textContent = myEntry ? "Oppdater 🏆" : "Lagre 🏆";
-        lbStatus.style.color = "var(--green)";
-        lbStatus.textContent = myEntry ? `Ny personlig rekord! (forrige: ${myOnlineBest.toFixed(1)} m)` : "";
-      } else if (myEntry) {
-        lbForm.style.display = "none";
-        lbStatus.style.color = "var(--muted)";
-        lbStatus.textContent = `Din rekord på topplisten: ${myOnlineBest.toFixed(1)} m — slå den for å oppdatere!`;
-      } else {
-        lbForm.style.display = "none";
-        lbStatus.textContent = "";
-      }
+      lbStatus.textContent = "";
+      autoSaveScore(d);
       refreshLeaderboard();
       setTimeout(() => gameOverModal.classList.add("show"), 350);
     }
@@ -1844,6 +1875,7 @@
       }
 
       if (state.phase === "ready") {
+        if (nicknameModal.classList.contains("show")) return;
         state.rx += (input.rxTarget - state.rx) * Math.min(1, 20.0 * dt);
         state.ry += (input.ryTarget - state.ry) * Math.min(1, 20.0 * dt);
         if (input.rxTarget < -0.14 || input.keys.left) {
