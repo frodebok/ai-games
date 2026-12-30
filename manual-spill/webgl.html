@@ -63,35 +63,39 @@
     .sub-row strong { color: #fff; }
 
     .chase-hud {
+      position: fixed;
+      top: clamp(100px, 21vh, 185px);
+      left: 50%; transform: translateX(-50%);
       display: flex; flex-direction: column; align-items: center; gap: 6px;
-      pointer-events: none; justify-self: center; max-width: min(94vw, 480px);
+      pointer-events: none; z-index: 9; max-width: min(94vw, 560px);
     }
     .pb-countdown {
-      font-size: clamp(1.05rem, 2.8vw, 1.55rem); font-weight: 900;
-      font-variant-numeric: tabular-nums; line-height: 1.15; text-align: center;
-      color: #ffd66b; letter-spacing: -0.015em; white-space: nowrap;
-      background: rgba(12, 20, 26, 0.80); border: 1.5px solid rgba(255, 214, 107, 0.48);
-      border-radius: 13px; padding: 6px 15px;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.38);
-      backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+      font-size: clamp(1.45rem, 4.4vw, 2.45rem); font-weight: 900;
+      font-variant-numeric: tabular-nums; line-height: 1.1; text-align: center;
+      color: #ffd66b; letter-spacing: -0.02em; white-space: nowrap;
+      text-shadow: 0 3px 12px rgba(0, 0, 0, 0.72);
+      background: rgba(10, 18, 24, 0.56); border: 1.5px solid rgba(255, 214, 107, 0.52);
+      border-radius: 16px; padding: 7px 20px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.34);
+      backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
     }
     .pb-countdown:empty { display: none; }
     .pb-countdown.beaten {
-      color: #4ce89a; background: rgba(10, 32, 22, 0.84); border-color: rgba(76, 232, 154, 0.65);
+      color: #4ce89a; background: rgba(10, 32, 22, 0.70); border-color: rgba(76, 232, 154, 0.72);
     }
     .chase-next {
-      display: flex; flex-wrap: wrap; justify-content: center; gap: 5px;
+      display: flex; flex-wrap: wrap; justify-content: center; gap: 6px;
     }
     .chase-next:empty { display: none; }
     .chase-pill {
-      font-size: 0.72rem; font-weight: 700; font-variant-numeric: tabular-nums;
-      color: rgba(235, 245, 243, 0.88); white-space: nowrap;
-      background: rgba(12, 20, 26, 0.70); border: 1px solid rgba(255, 255, 255, 0.14);
-      border-radius: 999px; padding: 3px 9px;
-      backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+      font-size: 0.78rem; font-weight: 700; font-variant-numeric: tabular-nums;
+      color: rgba(235, 245, 243, 0.92); white-space: nowrap;
+      background: rgba(10, 18, 24, 0.56); border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 999px; padding: 3px 10px;
+      backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
     }
     .chase-pill.wr {
-      color: #7dd3fc; border-color: rgba(56, 189, 248, 0.4);
+      color: #7dd3fc; border-color: rgba(56, 189, 248, 0.45);
     }
 
     .top-actions {
@@ -250,12 +254,8 @@
     @media (max-width: 1060px) {
       .hud-top {
         grid-template-columns: auto 1fr;
-        row-gap: 8px;
       }
-      .chase-hud {
-        grid-column: 1 / -1;
-        order: 3;
-      }
+      .balance-bar { display: none; }
     }
     @media (max-width: 640px) {
       .desktop-hint, .balance-bar { display: none; }
@@ -267,8 +267,9 @@
       .speedo-unit { font-size: 0.5rem; bottom: 2px; }
       .pill-btn { padding: 5px 7px; font-size: 0.7rem; border-radius: 9px; }
       .pill-btn .bike-label { display: none; }
-      .pb-countdown { font-size: 1.02rem; padding: 5px 12px; }
-      .status-banner { font-size: 0.74rem; padding: 4px 11px; }
+      .chase-hud { top: clamp(104px, 20vh, 170px); }
+      .pb-countdown { font-size: clamp(1.3rem, 5.5vw, 1.75rem); padding: 6px 14px; }
+      .status-banner { font-size: 0.76rem; padding: 4px 12px; }
     }
   </style>
 </head>
@@ -295,14 +296,9 @@
       </div>
     </div>
 
-    <div class="chase-hud" id="chaseHud">
-      <div class="balance-bar" title="Balansepunkt (grønn = sweet-spot)">
-        <div class="balance-sweet"></div>
-        <div class="balance-dot" id="balanceDot"></div>
-      </div>
-      <div class="pb-countdown" id="hudCountdown"></div>
-      <div class="chase-next" id="hudNextList"></div>
-      <div class="status-banner" id="statusBanner">Trykk / dra bakover for å starte! 🚵</div>
+    <div class="balance-bar" style="justify-self:center; margin-top:4px;" title="Balansepunkt (grønn = sweet-spot)">
+      <div class="balance-sweet"></div>
+      <div class="balance-dot" id="balanceDot"></div>
     </div>
 
     <div class="top-actions">
@@ -318,6 +314,12 @@
         <button class="pill-btn" id="btnRestart" title="Start på nytt (R)">↻</button>
       </div>
     </div>
+  </div>
+
+  <div class="chase-hud" id="chaseHud">
+    <div class="pb-countdown" id="hudCountdown"></div>
+    <div class="chase-next" id="hudNextList"></div>
+    <div class="status-banner" id="statusBanner">Trykk / dra bakover for å starte! 🚵</div>
   </div>
 
   <div class="touch-controls">
