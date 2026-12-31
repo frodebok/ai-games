@@ -436,6 +436,10 @@
         this.windGain = null; this.windFilter = null;
       }
       init() {
+        // iOS 17+ Safari: route Web Audio to Media/Playback channel so music plays even with the Silent switch ON!
+        if (navigator.audioSession) {
+          try { navigator.audioSession.type = "playback"; } catch {}
+        }
         if (!this.ctx) {
           const AC = window.AudioContext || window.webkitAudioContext;
           if (AC) {
@@ -504,7 +508,15 @@
             windSrc.start();
           }
         }
-        if (this.ctx && this.ctx.state === "suspended") this.ctx.resume();
+        if (this.ctx && this.ctx.state !== "running") {
+          this.ctx.resume().catch(() => {});
+          // Play a 1-sample silent buffer to reliably unlock iOS Safari AudioContext on touch gestures
+          try {
+            const sb = this.ctx.createBuffer(1, 1, 22050);
+            const ss = this.ctx.createBufferSource();
+            ss.buffer = sb; ss.connect(this.ctx.destination); ss.start(0);
+          } catch {}
+        }
         if (this.musicOn && !this.musicTimer && this.ctx) this.startRockLoop();
       }
       updateWind(zone, kmh) {
@@ -821,6 +833,18 @@
       fail()  { this.tone(240, 75, 0.25, "sawtooth", 0.09); }
     }
     const audio = new BikeAudio();
+    // Unlock iOS Safari Web Audio reliably on the very first touchstart / touchend / click anywhere
+    const unlockIOSAudio = () => {
+      audio.init();
+      if (audio.ctx && audio.ctx.state === "running") {
+        window.removeEventListener("touchstart", unlockIOSAudio, true);
+        window.removeEventListener("touchend", unlockIOSAudio, true);
+        window.removeEventListener("click", unlockIOSAudio, true);
+      }
+    };
+    window.addEventListener("touchstart", unlockIOSAudio, { capture: true, passive: true });
+    window.addEventListener("touchend", unlockIOSAudio, { capture: true, passive: true });
+    window.addEventListener("click", unlockIOSAudio, { capture: true, passive: true });
 
     // =========================================================================
     // DIALED-IN BIKE PROFILES & ENDLESS TERRAIN (Same proven physics!)
