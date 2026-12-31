@@ -2497,6 +2497,7 @@
         bike: currentBikeKey,
         max_speed: Math.round(state.maxSpeedKmh),
         air_count: state.airCount,
+        flips: state.flipCount || 0,
       });
       if (res.ok) {
         if (res.improved === false) {
@@ -2681,7 +2682,8 @@
         x: 2.0, y: startY, vx: 0, vy: 0,
         theta: startTheta, omega: 0, wheelSpin: 0,
         rx: 0, ry: -0.1, vrx: 0, vry: 0, brakeLevel: 0, suspComp: 0,
-        rearGrounded: true, airTime: 0, phase: "ready", launchGrace: 0, readyCooldown: 0.22,
+        rearGrounded: true, airTime: 0, airSpin: 0, flipCount: 0,
+        phase: "ready", launchGrace: 0, readyCooldown: 0.22,
         manualStartX: 0, manualDist: 0, maxSpeedKmh: 0, airCount: 0, comWorldX: 0.4,
       };
       // Clear any residual input from the previous run so Enter never auto-launches
@@ -2720,7 +2722,8 @@
       hudBest.textContent = `${best.toFixed(1)} m`;
       modalTitle.textContent = isNew ? "NY REKORD! 🏆" : reason;
       modalDist.textContent = `${d.toFixed(1)} m`;
-      modalStats.innerHTML = `Sykkel: <strong>${bike.name}</strong><br/>Toppfart: <strong>${Math.round(state.maxSpeedKmh)} km/t</strong> · Hopp landet: <strong>${state.airCount}</strong><br/>Din rekord: <strong>${best.toFixed(1)} m</strong>`;
+      const flipStat = state.flipCount > 0 ? ` · 🔄 Backflips: <strong>${state.flipCount}</strong>` : "";
+      modalStats.innerHTML = `Sykkel: <strong>${bike.name}</strong><br/>Toppfart: <strong>${Math.round(state.maxSpeedKmh)} km/t</strong> · Hopp: <strong>${state.airCount}</strong>${flipStat}<br/>Din rekord: <strong>${best.toFixed(1)} m</strong>`;
       lbStatus.textContent = "";
       autoSaveScore(d);
       refreshLeaderboard();
@@ -2841,9 +2844,26 @@
         if (!launch) {
           if (!wasG && state.airTime > 0.25) {
             state.suspComp = Math.min(1, Math.abs(state.vy) * 0.14);
-            if (state.phase === "manual") { state.airCount++; audio.land(); spawnDust3D(state.x, rearG.y, 7); }
+            if (state.phase === "manual") {
+              state.airCount++;
+              const flipsNow = Math.floor((Math.abs(state.airSpin) + 1.15) / (Math.PI * 2));
+              if (flipsNow > 0) {
+                state.flipCount += flipsNow;
+                audio.playCrash();
+                spawnDust3D(state.x, rearG.y, 16);
+                statusBanner.textContent = flipsNow >= 2 ? `🔄 ${flipsNow}x BACKFLIP LANDET!! 🤯🔥` : "🔄 BACKFLIP LANDET!! 🔥";
+                statusBanner.style.opacity = "1";
+                if (biomeToastTimer) clearTimeout(biomeToastTimer);
+                biomeToastTimer = setTimeout(() => {
+                  if (state.phase === "manual") statusBanner.style.opacity = "0";
+                }, 2200);
+              } else {
+                audio.land();
+                spawnDust3D(state.x, rearG.y, 7);
+              }
+            }
           }
-          state.rearGrounded = true; state.airTime = 0; state.y = groundY;
+          state.rearGrounded = true; state.airTime = 0; state.airSpin = 0; state.y = groundY;
           let vTan = state.vx * cosS + state.vy * sinS;
           // Gravity accelerates strongly on steep downhills!
           let aTan = -GRAV * sinS * 1.18;
@@ -2878,18 +2898,27 @@
       state.comWorldX = comWorldX;
 
       const effInertia = bike.inertia * (0.65 + 0.45 * (comLocalX*comLocalX + comLocalY*comLocalY));
-      let torque = -78.0 * GRAV * comWorldX * 0.56 - Math.max(-5, Math.min(5, state.vrx)) * 5.0;
-      if (state.rearGrounded && state.omega > 0 && input.rxTarget > -0.15) state.omega *= Math.pow(0.04, dt);
-      if (state.rearGrounded && effBrake > 0) {
-        if (state.omega > 0) state.omega *= Math.pow(Math.max(0.002, 1 - effBrake * 0.995), dt * 4.5);
-        torque -= bike.brakeTorque * effBrake * (state.phase === "manual" ? 1.35 : 0.9);
+      let torque;
+      if (state.rearGrounded) {
+        torque = -78.0 * GRAV * comWorldX * 0.56 - Math.max(-5, Math.min(5, state.vrx)) * 5.0;
+        if (state.omega > 0 && input.rxTarget > -0.15) state.omega *= Math.pow(0.04, dt);
+        if (effBrake > 0) {
+          if (state.omega > 0) state.omega *= Math.pow(Math.max(0.002, 1 - effBrake * 0.995), dt * 4.5);
+          torque -= bike.brakeTorque * effBrake * (state.phase === "manual" ? 1.35 : 0.9);
+        }
+        const damping = 4.8 * (1.0 + Math.max(0, -state.ry) * 0.5);
+        torque -= state.omega * damping * (effInertia / 24.0);
+        state.omega = Math.max(-2.5, Math.min(2.4, state.omega + (torque / effInertia) * dt));
+      } else {
+        // Free-fall air rotation: zero ground-pivot gravity torque + snappy tuck-spin for real 360° BACKFLIPS!
+        torque = -state.rx * 64.0 - state.omega * 0.75 * (effInertia / 24.0);
+        state.omega = Math.max(-6.8, Math.min(7.4, state.omega + (torque / effInertia) * dt));
+        state.airSpin += state.omega * dt;
       }
-      const damping = (state.rearGrounded ? 4.8 : 1.8) * (1.0 + Math.max(0, -state.ry) * 0.5);
-      torque -= state.omega * damping * (effInertia / 24.0);
-      if (!state.rearGrounded) torque += -state.rx * 18.0;
-
-      state.omega = Math.max(-2.5, Math.min(2.4, state.omega + (torque / effInertia) * dt));
       state.theta += state.omega * dt;
+      // Wrap angle smoothly through full 360° flips in mid-air so landing stays seamlessly upright!
+      if (state.theta > Math.PI * 1.65) state.theta -= Math.PI * 2;
+      if (state.theta < -Math.PI * 1.65) state.theta += Math.PI * 2;
 
       // Exact front-wheel ground contact check (iterated so front tire NEVER clips through terrain!)
       let frontX = state.x + bike.wheelbase * Math.cos(state.theta);
@@ -2959,7 +2988,6 @@
           hitCheck(barX, barY, 0.04, "Styret tok nedi! 🚵")
         ) return;
       }
-      if ((state.theta * 180) / Math.PI > 178) { triggerFail("Loop-out! Tipp bakover 😅"); return; }
 
       if (state.phase === "manual") state.manualDist = Math.max(0, state.x - state.manualStartX);
       const kmh = Math.hypot(state.vx, state.vy) * 3.6;
