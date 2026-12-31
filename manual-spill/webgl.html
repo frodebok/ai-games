@@ -257,6 +257,15 @@
       border: 1px solid rgba(255,255,255,0.18); border-radius: 12px;
       padding: 10px 16px; font-size: 0.92rem; font-weight: 700; cursor: pointer;
     }
+    .style-group { text-align: left; margin-bottom: 10px; }
+    .style-label { font-size: 0.74rem; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 5px; }
+    .swatch-row { display: flex; flex-wrap: wrap; gap: 7px; }
+    .swatch {
+      width: 28px; height: 28px; border-radius: 50%; border: 2.5px solid rgba(255,255,255,0.22);
+      cursor: pointer; transition: transform 0.12s, border-color 0.12s, box-shadow 0.12s; padding: 0;
+    }
+    .swatch.active { border-color: #fff; transform: scale(1.16); box-shadow: 0 0 0 2px var(--accent); }
+    .modal-btn-row { display: flex; gap: 8px; margin-top: 12px; }
     .desktop-hint {
       position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%);
       font-size: 0.72rem; font-weight: 600; color: rgba(235, 245, 243, 0.82);
@@ -372,6 +381,7 @@
       </div>
       <div class="action-row">
         <button class="pill-btn" id="btnNickname" title="Bytt kallenavn">👤 Velg navn</button>
+        <button class="pill-btn" id="btnStyle" title="Bytt farger på sykkel og tøy">🎨</button>
         <button class="pill-btn" id="btnLeaderboard" title="Felles toppliste">🏆</button>
         <button class="pill-btn active" id="btnMusic" title="Slå av/på musikk (M)">🎸</button>
         <button class="pill-btn" id="btnFullscreen" title="Fullskjerm (F)">⛶</button>
@@ -454,6 +464,22 @@
         <div class="lb-list" id="fullLbList"><div class="lb-empty">Laster toppliste...</div></div>
       </div>
       <button class="btn-secondary" id="btnCloseLb">Lukk</button>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="styleModal">
+    <div class="modal-card">
+      <h2>🎨 Sykkel &amp; Tøy</h2>
+      <div class="modal-stats" style="margin-bottom:10px;">Velg dine egne farger — oppdateres med én gang!</div>
+      <div class="style-group"><div class="style-label">🚲 Sykkelramme</div><div class="swatch-row" id="swFrame"></div></div>
+      <div class="style-group"><div class="style-label">🔧 Dempergaffel</div><div class="swatch-row" id="swFork"></div></div>
+      <div class="style-group"><div class="style-label">👕 Trøye</div><div class="swatch-row" id="swJersey"></div></div>
+      <div class="style-group"><div class="style-label">🩳 Shorts</div><div class="swatch-row" id="swShorts"></div></div>
+      <div class="style-group"><div class="style-label">🪖 Hjelm</div><div class="swatch-row" id="swHelmet"></div></div>
+      <div class="modal-btn-row">
+        <button class="btn-secondary" id="btnResetStyle" type="button" style="flex:0.8;">Standard</button>
+        <button class="btn-go" id="btnCloseStyle" type="button" style="flex:1.2;">Ferdig ✓</button>
+      </div>
     </div>
   </div>
 
@@ -925,9 +951,43 @@
       }
       extendTo(targetX) {
         while (this.endX < targetX) {
-          const diff = Math.min(1, this.endX / 260), roll = this.rand();
+          const x = this.endX;
+          const diff = Math.min(1, x / 450), roll = this.rand();
+          const zone = Math.floor(Math.max(0, x - 2) / 50) % 10;
+
+          // 200-250 m: Tøff Pump Track! (Rhythmic punchy pump rollers!)
+          if (zone === 4) {
+            const count = 4 + Math.floor(this.rand() * 3);
+            const baseSlope = -0.075;
+            for (let i = 0; i < count; i++) {
+              const hl = 2.7 + this.rand() * 0.8;
+              const ch = 0.68 + this.rand() * 0.28;
+              this.addCubic(hl, ch + hl * baseSlope, 0.06);
+              this.addCubic(hl * 1.08, -ch + hl * 1.08 * baseSlope * 1.15, baseSlope - 0.02);
+            }
+            continue;
+          }
+          // 350-400 m: Canyon Dirt Jumps & Big Rollers (perfect for air & backflips!)
+          if (zone === 7 && roll < 0.65) {
+            this.addCubic(4.2, 0.72, 0.26);
+            this.addCubic(8.5, -2.55, -0.22);
+            this.addCubic(4.5, -0.45, -0.08);
+            continue;
+          }
+          // 400-500 m+: Pro Downhill Rhythm Doubles + Steep Chutes!
+          if (zone >= 8 && roll < 0.48) {
+            const count = 3 + Math.floor(this.rand() * 2);
+            for (let i = 0; i < count; i++) {
+              const hl = 2.5 + this.rand() * 0.7;
+              const ch = 0.78 + this.rand() * 0.26;
+              this.addCubic(hl, ch - 0.18, 0.09);
+              this.addCubic(hl * 1.1, -ch - 0.34, -0.13);
+            }
+            continue;
+          }
+
           if (roll < 0.34) {
-            const count = 2 + Math.floor(this.rand() * 2), baseSlope = -0.085 - diff * 0.05;
+            const count = 2 + Math.floor(this.rand() * 2), baseSlope = -0.085 - diff * 0.045;
             for (let i = 0; i < count; i++) {
               const hl = 4.6 + this.rand() * 2.2, ch = 0.55 + diff * 0.45 + this.rand() * 0.25;
               this.addCubic(hl, ch + hl * baseSlope, 0.02);
@@ -1141,7 +1201,7 @@
     const matRidge = new THREE.MeshStandardMaterial({ color: 0x263f52, roughness: 0.96, flatShading: true });
     const matSnow = new THREE.MeshStandardMaterial({ color: 0xedf6fa, roughness: 0.72, flatShading: true });
 
-    // Dynamic 50 m Mountain-to-Valley Biomes (synced with real 3D landscape prop zones!)
+    // Dynamic 50 m Mountain-to-Lowland-to-Fjord Biomes (10 unique zones = 500 m unique downhill!)
     const BIOMES = [
       {
         name: "🏔️ Over tregrensa",
@@ -1171,13 +1231,58 @@
         rock: new THREE.Color(0x4e5c61), mtn: new THREE.Color(0x284254), snow: new THREE.Color(0xe2eef2),
       },
       {
-        name: "🍁 Høstskog & Solnedgang",
-        sky: new THREE.Color(0x6e3548), fog: new THREE.Color(0xc4734d), fogDensity: 0.0165,
-        hemiSky: new THREE.Color(0xffc994), hemiGnd: new THREE.Color(0x4a2f1d), hemiInt: 0.96,
-        sun: new THREE.Color(0xffa959), sunInt: 2.35, sunOrb: new THREE.Color(0xffc978), sunY: 16,
+        name: "🍁 Høstskog",
+        sky: new THREE.Color(0x5a3e54), fog: new THREE.Color(0xb87856), fogDensity: 0.0155,
+        hemiSky: new THREE.Color(0xffd2a1), hemiGnd: new THREE.Color(0x4a2f1d), hemiInt: 0.96,
+        sun: new THREE.Color(0xffb56b), sunInt: 2.30, sunOrb: new THREE.Color(0xffd288), sunY: 22,
         dirt: new THREE.Color(0x9b5431), grass: new THREE.Color(0x7d6528),
         pine: new THREE.Color(0x5c4724), pineL: new THREE.Color(0x826328),
-        rock: new THREE.Color(0x6b5752), mtn: new THREE.Color(0x5b3d4f), snow: new THREE.Color(0xffe1cc),
+        rock: new THREE.Color(0x6b5752), mtn: new THREE.Color(0x554254), snow: new THREE.Color(0xffe8d6),
+      },
+      {
+        name: "🎢 Skogs-Pumptrack!",
+        sky: new THREE.Color(0x2b5e7a), fog: new THREE.Color(0x74999e), fogDensity: 0.0145,
+        hemiSky: new THREE.Color(0xfff0cf), hemiGnd: new THREE.Color(0x2a452d), hemiInt: 1.0,
+        sun: new THREE.Color(0xffe8b8), sunInt: 2.35, sunOrb: new THREE.Color(0xfff5cc), sunY: 30,
+        dirt: new THREE.Color(0xa66b38), grass: new THREE.Color(0x3a7c40),
+        pine: new THREE.Color(0x1b4f34), pineL: new THREE.Color(0x2c6e47),
+        rock: new THREE.Color(0x5e6b70), mtn: new THREE.Color(0x34556b), snow: new THREE.Color(0xedf6fa),
+      },
+      {
+        name: "🌾 Lavlandet & Gård",
+        sky: new THREE.Color(0x4a8ec2), fog: new THREE.Color(0xaed3e8), fogDensity: 0.012,
+        hemiSky: new THREE.Color(0xfff8e6), hemiGnd: new THREE.Color(0x4b7832), hemiInt: 1.1,
+        sun: new THREE.Color(0xfff0cc), sunInt: 2.45, sunOrb: new THREE.Color(0xfffbe0), sunY: 38,
+        dirt: new THREE.Color(0xb08252), grass: new THREE.Color(0x5fa33e),
+        pine: new THREE.Color(0x2d6e38), pineL: new THREE.Color(0x489149),
+        rock: new THREE.Color(0x737d82), mtn: new THREE.Color(0x4f7491), snow: new THREE.Color(0xf5fbff),
+      },
+      {
+        name: "🌊 Fjord & Svaberg",
+        sky: new THREE.Color(0x2d7ab8), fog: new THREE.Color(0x8ec4de), fogDensity: 0.0125,
+        hemiSky: new THREE.Color(0xeaf8ff), hemiGnd: new THREE.Color(0x2a566b), hemiInt: 1.08,
+        sun: new THREE.Color(0xfff4d9), sunInt: 2.4, sunOrb: new THREE.Color(0xfff9e2), sunY: 34,
+        dirt: new THREE.Color(0x9a8b78), grass: new THREE.Color(0x4e8554),
+        pine: new THREE.Color(0x215946), pineL: new THREE.Color(0x33755d),
+        rock: new THREE.Color(0x7d8a94), mtn: new THREE.Color(0x346180), snow: new THREE.Color(0xf2f9fc),
+      },
+      {
+        name: "🏜️ Canyon Bike Park",
+        sky: new THREE.Color(0x4b77a3), fog: new THREE.Color(0xd4956a), fogDensity: 0.014,
+        hemiSky: new THREE.Color(0xffe4bd), hemiGnd: new THREE.Color(0x6e3a22), hemiInt: 1.02,
+        sun: new THREE.Color(0xffe0ad), sunInt: 2.45, sunOrb: new THREE.Color(0xfff1c9), sunY: 30,
+        dirt: new THREE.Color(0xc77746), grass: new THREE.Color(0xb05431),
+        pine: new THREE.Color(0x4a633d), pineL: new THREE.Color(0x67804f),
+        rock: new THREE.Color(0x8c4730), mtn: new THREE.Color(0x8f3f26), snow: new THREE.Color(0xe3b891),
+      },
+      {
+        name: "🌅 Kveldssol ved Fjorden",
+        sky: new THREE.Color(0x522a4d), fog: new THREE.Color(0xc4684b), fogDensity: 0.016,
+        hemiSky: new THREE.Color(0xffb57a), hemiGnd: new THREE.Color(0x302030), hemiInt: 0.92,
+        sun: new THREE.Color(0xff8e47), sunInt: 2.2, sunOrb: new THREE.Color(0xffa952), sunY: 13,
+        dirt: new THREE.Color(0x784836), grass: new THREE.Color(0x3c4d35),
+        pine: new THREE.Color(0x1b3328), pineL: new THREE.Color(0x2a4a39),
+        rock: new THREE.Color(0x524652), mtn: new THREE.Color(0x3f2d47), snow: new THREE.Color(0xffcfb3),
       },
       {
         name: "🌌 Nordlys-natt & Lysløype",
@@ -1346,6 +1451,11 @@
     const matCairnRed = new THREE.MeshStandardMaterial({ color: 0xd93829, roughness: 0.75 });
     const matFence = new THREE.MeshStandardMaterial({ color: 0x6b4b32, roughness: 0.92 });
     const matLanternGlow = new THREE.MeshBasicMaterial({ color: 0xffd166 });
+    const matBarnRed = new THREE.MeshStandardMaterial({ color: 0xa82a20, roughness: 0.82 });
+    const matBarnRoof = new THREE.MeshStandardMaterial({ color: 0x2a2f36, roughness: 0.85 });
+    const matHay = new THREE.MeshStandardMaterial({ color: 0xd9b34e, roughness: 0.95 });
+    const matParkFlag = new THREE.MeshStandardMaterial({ color: 0xff6b2b, roughness: 0.45, side: THREE.DoubleSide });
+    const matFjordWater = new THREE.MeshStandardMaterial({ color: 0x1a6ea6, roughness: 0.22, metalness: 0.35 });
 
     const GEO_TRUNK = new THREE.CylinderGeometry(0.11, 0.17, 1.3, 6);
     const GEO_PINE_0 = new THREE.ConeGeometry(1.05, 1.6, 7);
@@ -1358,6 +1468,12 @@
     const GEO_FENCE_RAIL = new THREE.BoxGeometry(2.2, 0.08, 0.07);
     const GEO_LANTERN_POST = new THREE.CylinderGeometry(0.05, 0.07, 2.2, 6);
     const GEO_LANTERN_BULB = new THREE.OctahedronGeometry(0.22, 0);
+    const GEO_HAY_BALE = new THREE.CylinderGeometry(0.62, 0.62, 1.1, 10);
+    const GEO_BARN_BODY = new THREE.BoxGeometry(4.4, 2.8, 3.2);
+    const GEO_BARN_ROOF = new THREE.ConeGeometry(3.4, 1.7, 4);
+    const GEO_FLAG_POLE = new THREE.CylinderGeometry(0.035, 0.045, 2.6, 6);
+    const GEO_FLAG_CLOTH = new THREE.PlaneGeometry(0.95, 0.52);
+    const GEO_FJORD_WATER = new THREE.PlaneGeometry(14, 18);
     function makeSculptedPeakGeo(seed, isSnowCap = false) {
       // Sculpted jagged alpine massif (craggy granite arêtes + organic wavy snowline — no flat traffic cones!)
       const radialSegs = 9, heightSegs = isSnowCap ? 3 : 4;
@@ -1397,6 +1513,7 @@
     const SHARED_GEOS = new Set([
       GEO_TRUNK, GEO_PINE_0, GEO_PINE_1, GEO_PINE_2, GEO_CANOPY, GEO_ROCK, GEO_SNOW_PATCH,
       GEO_FENCE_POST, GEO_FENCE_RAIL, GEO_LANTERN_POST, GEO_LANTERN_BULB,
+      GEO_HAY_BALE, GEO_BARN_BODY, GEO_BARN_ROOF, GEO_FLAG_POLE, GEO_FLAG_CLOTH, GEO_FJORD_WATER,
       ...MTN_VARIANTS.flatMap((v) => [v.peak, v.snow])
     ]);
 
@@ -1484,6 +1601,33 @@
       return g;
     }
 
+    function createBarn3D() {
+      // Classic red Norwegian lowland barn (låve!) with dark pitched roof
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(GEO_BARN_BODY, matBarnRed);
+      body.position.y = 1.4; body.castShadow = true; g.add(body);
+      const roof = new THREE.Mesh(GEO_BARN_ROOF, matBarnRoof);
+      roof.position.y = 3.6; roof.rotation.y = Math.PI / 4; roof.scale.set(1.12, 1.0, 0.85);
+      roof.castShadow = true; g.add(roof);
+      return g;
+    }
+
+    function createHayBale3D() {
+      const m = new THREE.Mesh(GEO_HAY_BALE, matHay);
+      m.rotation.z = Math.PI / 2;
+      m.castShadow = true; m.receiveShadow = true;
+      return m;
+    }
+
+    function createParkFlag3D() {
+      const g = new THREE.Group();
+      const pole = new THREE.Mesh(GEO_FLAG_POLE, matFence);
+      pole.position.y = 1.3; g.add(pole);
+      const cloth = new THREE.Mesh(GEO_FLAG_CLOTH, matParkFlag);
+      cloth.position.set(0.48, 2.32, 0); g.add(cloth);
+      return g;
+    }
+
     function buildTerrainChunk(xStart, xEnd) {
       const step = 0.5;
       const cols = Math.ceil((xEnd - xStart) / step);
@@ -1536,7 +1680,7 @@
         const y = tS.y;
         const slopeAng = Math.atan(tS.slope);
         const zoneDist = Math.max(0, x - 2);
-        const zone = Math.floor(zoneDist / 50) % 5;
+        const zone = Math.floor(zoneDist / 50) % 10;
         const h1 = hash01(x * 3.17);
         const h2 = hash01(x * 9.7);
 
@@ -1640,8 +1784,110 @@
             fgTree.userData.endX = x + 2;
             worldGroup.add(fgTree); spawnedChunks.push(fgTree);
           }
+        } else if (zone === 4) {
+          // 200-250 m: SKOGS-PUMPTRACK (Bike park flags + dense forest!)
+          if (h1 > 0.25) {
+            const tree = createTree3D(1.0 + hash01(x * 7.3) * 0.75);
+            const zBack = -2.6 - hash01(x * 5.9) * 6.8;
+            tree.position.set(x, y + (-zBack - 1.15) * 0.16 - 0.15, zBack);
+            tree.userData.endX = x + 2;
+            worldGroup.add(tree); spawnedChunks.push(tree);
+          }
+          if (Math.floor(x / 12.8) !== Math.floor((x - 3.2) / 12.8)) {
+            const flag = createParkFlag3D();
+            flag.position.set(x, y, -1.55);
+            flag.userData.endX = x + 2;
+            worldGroup.add(flag); spawnedChunks.push(flag);
+          }
+        } else if (zone === 5) {
+          // 250-300 m: LAVLANDET & GÅRD (Open green valley meadows, red Norwegian barns, hay bales & skigard fences!)
+          if (h2 > 0.42) {
+            const fence = createTrailFence3D(slopeAng);
+            fence.position.set(x + 0.4, y, -1.5);
+            fence.userData.endX = x + 3;
+            worldGroup.add(fence); spawnedChunks.push(fence);
+          }
+          if (h1 > 0.65) {
+            const bale = createHayBale3D();
+            const zBack = -3.4 - hash01(x * 5.1) * 5.0;
+            bale.position.set(x, y + (-zBack - 1.15) * 0.16 + 0.55, zBack);
+            bale.rotation.y = h2 * 3.1;
+            bale.userData.endX = x + 3;
+            worldGroup.add(bale); spawnedChunks.push(bale);
+          }
+          if (Math.floor(x / 22.4) !== Math.floor((x - 3.2) / 22.4)) {
+            const barn = createBarn3D();
+            barn.position.set(x, y + 1.15, -9.2);
+            barn.userData.endX = x + 6;
+            worldGroup.add(barn); spawnedChunks.push(barn);
+          }
+          if (h1 < 0.20) {
+            const tree = createAutumnTree3D(1.0 + h2 * 0.45, true);
+            tree.position.set(x, y + 0.85, -6.5);
+            tree.userData.endX = x + 3;
+            worldGroup.add(tree); spawnedChunks.push(tree);
+          }
+        } else if (zone === 6) {
+          // 300-350 m: FJORD & SVABERG (Shimmering blue fjord below + smooth coastal granite rocks & coastal pines!)
+          if (Math.floor(x / 12.8) !== Math.floor((x - 3.2) / 12.8)) {
+            const water = new THREE.Mesh(GEO_FJORD_WATER, matFjordWater);
+            water.rotation.x = -Math.PI / 2;
+            water.position.set(x + 6, y - 3.4, 15.5);
+            water.userData.endX = x + 16;
+            worldGroup.add(water); spawnedChunks.push(water);
+          }
+          if (h1 > 0.42) {
+            const r = 0.55 + hash01(x * 4.1) * 0.9;
+            const rock = new THREE.Mesh(GEO_ROCK, matRock);
+            const zBack = -2.2 - hash01(x * 5.9) * 5.5;
+            rock.scale.set(r * 1.6, r * 0.55, r * 1.2);
+            rock.position.set(x, y + (-zBack - 1.15) * 0.16 + 0.1, zBack);
+            rock.castShadow = true; rock.receiveShadow = true;
+            rock.userData.endX = x + 3;
+            worldGroup.add(rock); spawnedChunks.push(rock);
+          }
+          if (h2 > 0.55) {
+            const tree = createTree3D(0.85 + h1 * 0.65);
+            const zBack = -3.8 - hash01(x * 2.9) * 5.5;
+            tree.position.set(x, y + (-zBack - 1.15) * 0.16 - 0.15, zBack);
+            tree.userData.endX = x + 2;
+            worldGroup.add(tree); spawnedChunks.push(tree);
+          }
+        } else if (zone === 7) {
+          // 350-400 m: CANYON BIKE PARK (Red-rock canyon slabs & bike-park flags!)
+          if (h1 > 0.35) {
+            const r = 0.7 + hash01(x * 4.1) * 1.1;
+            const rock = new THREE.Mesh(GEO_ROCK, matRock);
+            const zBack = -2.6 - hash01(x * 5.9) * 6.5;
+            rock.scale.set(r * 1.5, r * 1.1, r * 1.0);
+            rock.position.set(x, y + (-zBack - 1.15) * 0.16 + r * 0.25, zBack);
+            rock.castShadow = true;
+            rock.userData.endX = x + 3;
+            worldGroup.add(rock); spawnedChunks.push(rock);
+          }
+          if (Math.floor(x / 12.8) !== Math.floor((x - 3.2) / 12.8)) {
+            const flag = createParkFlag3D();
+            flag.position.set(x, y, -1.55);
+            flag.userData.endX = x + 2;
+            worldGroup.add(flag); spawnedChunks.push(flag);
+          }
+        } else if (zone === 8) {
+          // 400-450 m: KVELDSSOL VED FJORDEN (Warm dusk pines + first glowing lanterns!)
+          if (h1 > 0.32) {
+            const tree = createTree3D(1.0 + hash01(x * 7.3) * 0.8);
+            const zBack = -2.8 - hash01(x * 5.9) * 6.8;
+            tree.position.set(x, y + (-zBack - 1.15) * 0.16 - 0.15, zBack);
+            tree.userData.endX = x + 2;
+            worldGroup.add(tree); spawnedChunks.push(tree);
+          }
+          if (Math.floor(x / 12.8) !== Math.floor((x - 3.2) / 12.8)) {
+            const lantern = createLanternPost3D();
+            lantern.position.set(x, y, -1.55);
+            lantern.userData.endX = x + 2;
+            worldGroup.add(lantern); spawnedChunks.push(lantern);
+          }
         } else {
-          // 200 m+: NORDLYS-NATT & LYSLØYPE (Glowing trail lanterns lining the singletrack + dark pines!)
+          // 450-500 m+: NORDLYS-NATT & LYSLØYPE (Glowing trail lanterns lining the singletrack + dark pines!)
           if (h1 > 0.30) {
             const tree = createTree3D(1.0 + hash01(x * 7.3) * 0.85);
             const zBack = -2.8 - hash01(x * 5.9) * 7.0;
@@ -1814,6 +2060,20 @@
       return mesh;
     }
 
+    const STYLE_KEY = "manual3d_style_v1";
+    let customStyle = {};
+    try { customStyle = JSON.parse(localStorage.getItem(STYLE_KEY) || "{}") || {}; } catch {}
+    function saveCustomStyle() { try { localStorage.setItem(STYLE_KEY, JSON.stringify(customStyle)); } catch {} }
+    function applyCustomColorsLive() {
+      matFrame.color.setHex(customStyle.frame ?? bike.color);
+      matHelmet.color.setHex(customStyle.helmet ?? (currentBikeKey === "trail" ? 0x7cb8e4 : (currentBikeKey === "xco" ? 0xeaf4f8 : 0x262c34)));
+      matHelmetStripe.color.setHex(customStyle.helmet ?? (currentBikeKey === "trail" ? 0x62a4d6 : bike.color));
+      matJersey.color.setHex(customStyle.jersey ?? 0x222830);
+      matShorts.color.setHex(customStyle.shorts ?? 0x3b4852);
+      matFoxOrange.color.setHex(customStyle.fork ?? 0xff5500);
+      matFork.color.setHex(customStyle.fork ?? 0x1b2026);
+    }
+
     let rearWheelMesh, frontWheelMesh, frameGroup, riderParts = {};
 
     function rebuildBikeMesh() {
@@ -1822,9 +2082,14 @@
         bikeGroup.remove(child);
         disposeObjectGeometries(child);
       }
-      matFrame.color.setHex(bike.color);
-      matHelmet.color.setHex(currentBikeKey === "trail" ? 0x7cb8e4 : (currentBikeKey === "xco" ? 0xeaf4f8 : 0x262c34));
-      matHelmetStripe.color.setHex(currentBikeKey === "trail" ? 0x62a4d6 : bike.color);
+      matFrame.color.setHex(customStyle.frame ?? bike.color);
+      matHelmet.color.setHex(customStyle.helmet ?? (currentBikeKey === "trail" ? 0x7cb8e4 : (currentBikeKey === "xco" ? 0xeaf4f8 : 0x262c34)));
+      matHelmetStripe.color.setHex(customStyle.helmet ?? (currentBikeKey === "trail" ? 0x62a4d6 : bike.color));
+      matJersey.color.setHex(customStyle.jersey ?? 0x222830);
+      matShorts.color.setHex(customStyle.shorts ?? 0x3b4852);
+      matFoxOrange.color.setHex(customStyle.fork ?? 0xff5500);
+      if (customStyle.fork) matFork.color.setHex(customStyle.fork);
+      else matFork.color.setHex(0x1b2026);
 
       const wb = bike.wheelbase, r = bike.wheelRadius;
       rearWheelMesh = makeWheel3D(r);
@@ -2712,8 +2977,53 @@
     document.getElementById("btnRetryModal").addEventListener("click", () => resetRun());
 
     let gameOverTimer = null;
+    const styleModal = document.getElementById("styleModal");
+    const STYLE_PALETTES = {
+      frame:  { el: "swFrame",  colors: [0x2644d8, 0xe11d48, 0x22c55e, 0xfacc15, 0x181c22, 0x9333ea, 0xf1f5f9, 0xff6b2b] },
+      fork:   { el: "swFork",   colors: [0xff5500, 0x1b2026, 0xf1f5f9, 0xe11d48, 0x2563eb] },
+      jersey: { el: "swJersey", colors: [0x222830, 0x2563eb, 0xdc2626, 0x22c55e, 0xf8fafc, 0xff6b2b, 0x9333ea, 0x06b6d4] },
+      shorts: { el: "swShorts", colors: [0x3b4852, 0x181c22, 0x3f5236, 0xa89268, 0x1e3a5f, 0x991b1b] },
+      helmet: { el: "swHelmet", colors: [0x7cb8e4, 0x1b2026, 0xf8fafc, 0xe11d48, 0xd9f99d, 0xff6b2b, 0xa855f7] },
+    };
+    function renderStyleSwatches() {
+      for (const [key, cfg] of Object.entries(STYLE_PALETTES)) {
+        const row = document.getElementById(cfg.el);
+        if (!row) continue;
+        row.textContent = "";
+        const activeHex = customStyle[key] ?? cfg.colors[0];
+        cfg.colors.forEach((hex) => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "swatch" + (activeHex === hex ? " active" : "");
+          b.style.background = "#" + hex.toString(16).padStart(6, "0");
+          b.addEventListener("click", () => {
+            customStyle[key] = hex;
+            saveCustomStyle();
+            applyCustomColorsLive();
+            renderStyleSwatches();
+          });
+          row.appendChild(b);
+        });
+      }
+    }
+    document.getElementById("btnStyle").addEventListener("click", (e) => {
+      e.target.blur();
+      renderStyleSwatches();
+      styleModal.classList.add("show");
+    });
+    document.getElementById("btnCloseStyle").addEventListener("click", () => styleModal.classList.remove("show"));
+    document.getElementById("btnResetStyle").addEventListener("click", () => {
+      customStyle = {};
+      saveCustomStyle();
+      applyCustomColorsLive();
+      renderStyleSwatches();
+    });
+    styleModal.addEventListener("click", (e) => {
+      if (e.target === styleModal) styleModal.classList.remove("show");
+    });
+
     function isAnyModalOpen() {
-      return nicknameModal.classList.contains("show") || gameOverModal.classList.contains("show") || leaderboardModal.classList.contains("show");
+      return nicknameModal.classList.contains("show") || gameOverModal.classList.contains("show") || leaderboardModal.classList.contains("show") || styleModal.classList.contains("show");
     }
 
     function resetRun() {
