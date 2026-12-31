@@ -220,6 +220,16 @@
       background: rgba(8, 16, 22, 0.65); border: 1px solid rgba(255,255,255,0.1);
       border-radius: 12px; padding: 10px 12px; margin-bottom: 14px; text-align: left;
     }
+    .lb-tabs {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
+      background: rgba(255,255,255,0.06); padding: 3px; border-radius: 9px; margin-bottom: 8px;
+    }
+    .lb-tab {
+      background: transparent; border: none; color: var(--muted); font-size: 0.72rem;
+      font-weight: 800; padding: 5px 6px; border-radius: 7px; cursor: pointer;
+      transition: background 0.15s, color 0.15s; white-space: nowrap;
+    }
+    .lb-tab.active { background: var(--accent); color: #1a0b04; }
     .lb-title {
       font-size: 0.72rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase;
       color: var(--muted); margin-bottom: 6px; display: flex; justify-content: space-between; gap: 8px;
@@ -406,7 +416,11 @@
       <div class="modal-stats" id="modalStats"></div>
       <div class="lb-status" id="lbStatus"></div>
       <div class="lb-box">
-        <div class="lb-title"><span>🌍 Felles toppliste (Topp 5)</span><span id="lbOnlineTag">Auto-lagring</span></div>
+        <div class="lb-tabs">
+          <button class="lb-tab" data-lb-period="daily" type="button">📅 I dag</button>
+          <button class="lb-tab" data-lb-period="weekly" type="button">📆 Uke</button>
+          <button class="lb-tab active" data-lb-period="all" type="button">🏆 Totalt</button>
+        </div>
         <div class="lb-list" id="modalLbList"><div class="lb-empty">Laster toppliste...</div></div>
       </div>
       <button class="btn-go" id="btnRetryModal">Kjør igjen (Enter / Trykk)</button>
@@ -432,7 +446,11 @@
       <h2>🏆 Felles Toppliste</h2>
       <div class="modal-stats" style="margin-bottom:10px;">MANUAL! 3D · Beste distanser på tvers av alle spillere</div>
       <div class="lb-box">
-        <div class="lb-title"><span>Topp 10</span><span>Distanse</span></div>
+        <div class="lb-tabs">
+          <button class="lb-tab" data-lb-period="daily" type="button">📅 I dag</button>
+          <button class="lb-tab" data-lb-period="weekly" type="button">📆 Uke</button>
+          <button class="lb-tab active" data-lb-period="all" type="button">🏆 Totalt</button>
+        </div>
         <div class="lb-list" id="fullLbList"><div class="lb-empty">Laster toppliste...</div></div>
       </div>
       <button class="btn-secondary" id="btnCloseLb">Lukk</button>
@@ -2419,13 +2437,39 @@
       }
     }
 
+    let currentLbPeriod = "all";
+    const leaderboards = { daily: [], weekly: [], all: [] };
+
+    function renderActiveLeaderboards() {
+      const rows = leaderboards[currentLbPeriod] || [];
+      renderLeaderboardInto(modalLbList, rows, 5);
+      renderLeaderboardInto(fullLbList, rows, 10);
+      document.querySelectorAll("[data-lb-period]").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.lbPeriod === currentLbPeriod);
+      });
+    }
+
+    document.querySelectorAll("[data-lb-period]").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.target.blur();
+        currentLbPeriod = btn.dataset.lbPeriod;
+        renderActiveLeaderboards();
+      });
+    });
+
     async function refreshLeaderboard() {
-      const { data, error } = await fetchLeaderboard(GAME_ID, { limit: 10 });
-      if (!error) {
-        globalLeaderboard = data;
+      const [dailyRes, weeklyRes, allRes] = await Promise.all([
+        fetchLeaderboard(GAME_ID, { limit: 10, period: "daily" }),
+        fetchLeaderboard(GAME_ID, { limit: 10, period: "weekly" }),
+        fetchLeaderboard(GAME_ID, { limit: 10, period: "all" }),
+      ]);
+      if (!dailyRes.error) leaderboards.daily = dailyRes.data;
+      if (!weeklyRes.error) leaderboards.weekly = weeklyRes.data;
+      if (!allRes.error) {
+        leaderboards.all = allRes.data;
+        globalLeaderboard = allRes.data;
       }
-      renderLeaderboardInto(modalLbList, globalLeaderboard, 5);
-      renderLeaderboardInto(fullLbList, globalLeaderboard, 10);
+      renderActiveLeaderboards();
       const bestNow = Math.max(loadBests()[currentBikeKey] || 0, globalLeaderboard[0] ? Number(globalLeaderboard[0].score) : 0);
       if (hudBest) hudBest.textContent = `${bestNow.toFixed(1)} m`;
       if (state && typeof state.manualDist === "number") updateChaseHUD(state.manualDist, false);
@@ -2436,11 +2480,13 @@
       const name = getPlayerName();
       if (!name || dist < 3.0) return;
 
-      const myEntry = globalLeaderboard.find((r) => (r.player_name || "").trim().toLowerCase() === name.toLowerCase());
-      const myOnlineBest = myEntry ? Number(myEntry.score) : 0;
-      if (myEntry && dist <= myOnlineBest + 0.01) {
+      const myDaily = leaderboards.daily.find((r) => (r.player_name || "").trim().toLowerCase() === name.toLowerCase());
+      const myAll = leaderboards.all.find((r) => (r.player_name || "").trim().toLowerCase() === name.toLowerCase());
+      const myDailyBest = myDaily ? Number(myDaily.score) : 0;
+      const myAllBest = myAll ? Number(myAll.score) : 0;
+      if (myDaily && dist <= myDailyBest + 0.01) {
         lbStatus.style.color = "var(--muted)";
-        lbStatus.textContent = `Din rekord på topplisten (${name}): ${myOnlineBest.toFixed(1)} m`;
+        lbStatus.textContent = `I dag: ${myDailyBest.toFixed(1)} m · Totalt: ${Math.max(myAllBest, myDailyBest).toFixed(1)} m (${name})`;
         return;
       }
 
@@ -2455,10 +2501,12 @@
       if (res.ok) {
         if (res.improved === false) {
           lbStatus.style.color = "var(--muted)";
-          lbStatus.textContent = `Din rekord på topplisten (${name}): ${res.existingBest.toFixed(1)} m`;
+          lbStatus.textContent = `I dag: ${res.existingDailyBest.toFixed(1)} m · Totalt: ${res.existingBest.toFixed(1)} m (${name})`;
         } else {
           lbStatus.style.color = "var(--green)";
-          lbStatus.textContent = `🏆 Ny rekord lagret automatisk for ${name}!`;
+          lbStatus.textContent = res.improvedAllTime
+            ? `🏆 Ny personlig rekord lagret for ${name}!`
+            : `📅 Ny dagsrekord lagret for ${name}!`;
           await refreshLeaderboard();
         }
       } else {

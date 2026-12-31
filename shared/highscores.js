@@ -1,12 +1,18 @@
 // Shared Supabase Highscore client for ai-games
 // Uses Supabase publishable key + Row Level Security (SELECT & INSERT only)
-// Deduplicated per player via public.leaderboard view (one best score per player per game)
+// Supports daily (Europe/Oslo), weekly (ISO week, Europe/Oslo), and all-time deduplicated leaderboards.
 
 export const SUPABASE_URL = "https://vrnndoyfwizulrwfsbfb.supabase.co";
 export const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_vP8yVitr3nXp0dmNDmWQkA_o02iAm-M";
 
 const PLAYER_NAME_KEY = "ai_games_player_name_v1";
 const PLAYER_ID_KEY = "ai_games_player_id_v1";
+
+const PERIOD_VIEW = {
+  daily: "leaderboard_daily",
+  weekly: "leaderboard_weekly",
+  all: "leaderboard",
+};
 
 export function getPlayerId() {
   try {
@@ -50,9 +56,10 @@ function headers(extra = {}) {
 /**
  * Fetch deduplicated top highscores for a game (one best score per player).
  * @param {string} game - e.g. 'manual-3d', 'froskehopp'
- * @param {{ limit?: number, ascending?: boolean }} opts
+ * @param {{ limit?: number, ascending?: boolean, period?: 'daily'|'weekly'|'all' }} opts
  */
-export async function fetchLeaderboard(game, { limit = 10, ascending = false } = {}) {
+export async function fetchLeaderboard(game, { limit = 10, ascending = false, period = "all" } = {}) {
+  const view = PERIOD_VIEW[period] || "leaderboard";
   const dir = ascending ? "asc" : "desc";
   const params = new URLSearchParams({
     select: "id,player_name,score,meta,created_at",
@@ -61,7 +68,7 @@ export async function fetchLeaderboard(game, { limit = 10, ascending = false } =
     limit: String(limit),
   });
   try {
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/leaderboard?${params.toString()}`, {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/${view}?${params.toString()}`, {
       method: "GET",
       headers: headers(),
     });
@@ -74,11 +81,12 @@ export async function fetchLeaderboard(game, { limit = 10, ascending = false } =
 }
 
 /**
- * Look up a player's current best score for a game (case-insensitive name match).
+ * Look up a player's current best score for a game in a given period ('daily' | 'weekly' | 'all').
  */
-export async function fetchPlayerBest(game, playerName) {
+export async function fetchPlayerBest(game, playerName, period = "all") {
   const cleanName = String(playerName || "").trim();
   if (!cleanName) return null;
+  const view = PERIOD_VIEW[period] || "leaderboard";
   const params = new URLSearchParams({
     select: "score,player_name",
     game: `eq.${game}`,
@@ -87,7 +95,7 @@ export async function fetchPlayerBest(game, playerName) {
     limit: "1",
   });
   try {
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/leaderboard?${params.toString()}`, {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/${view}?${params.toString()}`, {
       method: "GET",
       headers: headers(),
     });
@@ -101,7 +109,7 @@ export async function fetchPlayerBest(game, playerName) {
 
 /**
  * Submit a new score to the shared leaderboard.
- * Skips inserting if the same player already has an equal or better score.
+ * Inserts whenever the player improves their DAILY best (so daily, weekly, and all-time stay accurate without spam).
  */
 export async function submitScore(game, playerName, score, meta = {}) {
   const cleanName = setPlayerName(playerName);
@@ -109,12 +117,18 @@ export async function submitScore(game, playerName, score, meta = {}) {
   if (!cleanName) return { ok: false, error: "Skriv inn et navn først" };
   if (!Number.isFinite(numScore) || numScore <= 0) return { ok: false, error: "Ugyldig score" };
 
-  const existingBest = await fetchPlayerBest(game, cleanName);
-  if (existingBest !== null && existingBest >= numScore) {
+  const [dailyBest, allBest] = await Promise.all([
+    fetchPlayerBest(game, cleanName, "daily"),
+    fetchPlayerBest(game, cleanName, "all"),
+  ]);
+
+  if (dailyBest !== null && dailyBest >= numScore) {
     return {
       ok: true,
       improved: false,
-      existingBest,
+      improvedAllTime: false,
+      existingDailyBest: dailyBest,
+      existingBest: allBest ?? dailyBest,
       error: null,
     };
   }
@@ -135,7 +149,13 @@ export async function submitScore(game, playerName, score, meta = {}) {
       return { ok: false, error: `Kunne ikke lagre (${res.status}) ${txt}`.trim() };
     }
     const rows = await res.json().catch(() => []);
-    return { ok: true, improved: true, row: rows[0] || null, error: null };
+    return {
+      ok: true,
+      improved: true,
+      improvedAllTime: allBest === null || numScore > allBest,
+      row: rows[0] || null,
+      error: null,
+    };
   } catch (err) {
     return { ok: false, error: "Ingen nettforbindelse" };
   }
