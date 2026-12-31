@@ -148,8 +148,8 @@
     }
     .brake-btn {
       pointer-events: auto; position: relative; overflow: hidden;
-      width: clamp(78px, 18vw, 106px); height: clamp(114px, 25vw, 146px);
-      border-radius: 22px; background: rgba(95, 18, 28, 0.44);
+      width: clamp(78px, 18vw, 106px); height: clamp(144px, 33vw, 188px);
+      border-radius: 26px; background: rgba(95, 18, 28, 0.44);
       border: 2px solid rgba(255, 110, 120, 0.6); color: #ffdce0;
       font-size: 0.76rem; font-weight: 800; display: flex; flex-direction: column;
       align-items: center; justify-content: center; gap: 3px;
@@ -274,7 +274,8 @@
       .chase-hud { top: clamp(104px, 20vh, 170px); }
       .pb-countdown { font-size: clamp(1.3rem, 5.5vw, 1.75rem); padding: 6px 14px; }
       .status-banner { font-size: 0.76rem; padding: 4px 12px; }
-      /* Larger, more comfortable joystick pad on portrait mobile */
+      /* Larger, symmetrical touch controls on portrait mobile */
+      .brake-btn { width: clamp(80px, 21vw, 102px); height: clamp(178px, 48vw, 224px); border-radius: 28px; }
       .pad-2d { width: clamp(178px, 48vw, 224px); height: clamp(178px, 48vw, 224px); border-radius: 28px; }
       .pad-knob { width: 48px; height: 48px; margin-left: -24px; margin-top: -24px; }
       /* Compact, crisp result modal on narrow vertical phones (no awkward wrapping!) */
@@ -319,7 +320,7 @@
       .chase-next { display: none; }
       .status-banner { font-size: 0.68rem; padding: 3px 9px; }
       .touch-controls { bottom: max(8px, env(safe-area-inset-bottom)); }
-      .brake-btn { width: 74px; height: 106px; border-radius: 18px; font-size: 0.68rem; }
+      .brake-btn { width: 76px; height: 138px; border-radius: 22px; font-size: 0.68rem; }
       .pad-2d { width: 138px; height: 138px; border-radius: 22px; }
       .pad-knob { width: 40px; height: 40px; margin-left: -20px; margin-top: -20px; }
     }
