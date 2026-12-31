@@ -6,7 +6,10 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="MANUAL! 3D" />
   <meta name="theme-color" content="#142333" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-512.png" />
   <title>MANUAL! 3D — WebGL MTB</title>
   <style>
     :root {
@@ -183,7 +186,98 @@
       left: 50%; top: 50%; border-radius: 50%;
       background: radial-gradient(circle at 35% 30%, #7affbf, #22b573);
       border: 2.5px solid #fff; box-shadow: 0 4px 14px rgba(34,181,115,0.55); pointer-events: none;
+      transition: box-shadow 0.12s, background 0.12s;
     }
+    .pad-knob.warn-fwd {
+      background: radial-gradient(circle at 35% 30%, #fff0a8, #eab308);
+      box-shadow: 0 0 18px rgba(255, 214, 107, 0.85);
+    }
+    .pad-knob.warn-back {
+      background: radial-gradient(circle at 35% 30%, #ff9ea6, #ef4444);
+      box-shadow: 0 0 22px rgba(255, 95, 105, 0.95);
+    }
+    .brake-btn.braking {
+      border-color: #ff6b6b;
+      box-shadow: 0 0 22px rgba(255, 80, 90, 0.7);
+    }
+    /* Animated onboarding hint: shows pulling joystick back to launch */
+    .pad-start-hint {
+      position: absolute; inset: 0; pointer-events: none; transition: opacity 0.25s;
+    }
+    .pad-start-hint.hidden { opacity: 0; }
+    .hint-ghost {
+      position: absolute; top: 50%; left: 50%; width: 30px; height: 30px;
+      margin-left: -15px; margin-top: -15px; border-radius: 50%;
+      border: 2px solid rgba(255, 214, 107, 0.9);
+      background: rgba(255, 214, 107, 0.25);
+      animation: dragBackGhost 1.35s ease-in-out infinite;
+    }
+    .hint-arrow {
+      position: absolute; top: 50%; left: 26%; transform: translate(-50%, -50%);
+      font-size: 1.35rem; font-weight: 900; color: #ffd66b;
+      text-shadow: 0 2px 8px rgba(0,0,0,0.8);
+      animation: dragBackArrow 1.35s ease-in-out infinite;
+    }
+    @keyframes dragBackGhost {
+      0%   { left: 52%; opacity: 0; transform: scale(0.85); }
+      20%  { left: 50%; opacity: 0.95; transform: scale(1); }
+      75%  { left: 16%; opacity: 0.95; transform: scale(1.08); }
+      100% { left: 14%; opacity: 0; transform: scale(0.8); }
+    }
+    @keyframes dragBackArrow {
+      0%, 100% { opacity: 0.25; transform: translate(-35%, -50%); }
+      55%      { opacity: 1; transform: translate(-65%, -50%); }
+    }
+    /* Mountain-to-Fjord 0-500m progress bar */
+    .trail-progress {
+      width: min(86vw, 310px); display: flex; flex-direction: column; gap: 3px;
+      pointer-events: none;
+    }
+    .tp-track {
+      position: relative; height: 6px; border-radius: 999px;
+      background: rgba(10, 18, 24, 0.65); border: 1px solid rgba(255,255,255,0.16);
+      overflow: visible;
+    }
+    .tp-fill {
+      height: 100%; width: 0%; border-radius: 999px;
+      background: linear-gradient(90deg, #4ce89a, #38bdf8, #ffd166);
+      transition: width 0.1s linear;
+    }
+    .tp-dot {
+      position: absolute; top: 50%; width: 7px; height: 7px; border-radius: 50%;
+      transform: translate(-50%, -50%); background: #ffd166; border: 1px solid #0b141c;
+    }
+    .tp-dot.wr { background: #38bdf8; width: 9px; height: 9px; box-shadow: 0 0 6px #38bdf8; }
+    .tp-icons {
+      display: flex; justify-content: space-between; font-size: 0.62rem;
+      opacity: 0.78; padding: 0 1px; line-height: 1;
+    }
+    /* High-speed wind lines overlay (> 48 km/t) + celebration confetti layer */
+    .speed-lines {
+      position: fixed; inset: 0; pointer-events: none; z-index: 6; opacity: 0;
+      transition: opacity 0.18s;
+      background:
+        repeating-linear-gradient(0deg, transparent 0 18px, rgba(255,255,255,0.09) 18px 20px),
+        radial-gradient(ellipse at center, transparent 54%, rgba(255,255,255,0.16) 100%);
+      mask-image: radial-gradient(ellipse at center, transparent 50%, black 100%);
+      -webkit-mask-image: radial-gradient(ellipse at center, transparent 50%, black 100%);
+    }
+    .fx-layer { position: fixed; inset: 0; pointer-events: none; z-index: 25; overflow: hidden; }
+    .fx-spark {
+      position: absolute; width: 8px; height: 8px; border-radius: 2px;
+      will-change: transform, opacity;
+    }
+    /* Unified Settings modal grid */
+    .settings-section { text-align: left; margin-bottom: 12px; }
+    .settings-row { display: flex; gap: 6px; flex-wrap: wrap; }
+    .settings-row .pill-btn { flex: 1; text-align: center; padding: 9px 10px; font-size: 0.82rem; }
+    .settings-action-btn {
+      width: 100%; display: flex; align-items: center; justify-content: space-between;
+      background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.15);
+      color: #fff; border-radius: 11px; padding: 10px 13px; font-size: 0.86rem; font-weight: 700;
+      cursor: pointer; margin-bottom: 7px;
+    }
+    .settings-action-btn span:last-child { color: var(--muted); font-size: 0.78rem; }
 
     .modal-overlay {
       position: fixed; inset: 0; background: rgba(8, 15, 20, 0.72);
@@ -280,6 +374,9 @@
       }
       .balance-bar { display: none; }
     }
+    @media (max-width: 900px) {
+      .desktop-only-action { display: none !important; }
+    }
     @media (max-width: 640px) {
       .desktop-hint, .balance-bar { display: none; }
       .hud-meter { padding: 7px 10px; border-radius: 13px; }
@@ -337,7 +434,7 @@
         max-width: 44vw;
       }
       .pb-countdown { font-size: clamp(0.88rem, 2.5vw, 1.15rem); padding: 4px 10px; border-radius: 10px; }
-      .chase-next { display: none; }
+      .chase-next, .trail-progress { display: none; }
       .status-banner { font-size: 0.68rem; padding: 3px 9px; }
       .touch-controls { bottom: max(8px, env(safe-area-inset-bottom)); }
       .brake-btn { width: 76px; height: 138px; border-radius: 22px; font-size: 0.68rem; }
@@ -348,6 +445,8 @@
 </head>
 <body>
   <div id="viewport"></div>
+  <div class="speed-lines" id="speedLines"></div>
+  <div class="fx-layer" id="fxLayer"></div>
 
   <div class="hud-top">
     <div class="hud-left">
@@ -375,17 +474,18 @@
     </div>
 
     <div class="top-actions">
-      <div class="action-row">
+      <div class="action-row desktop-only-action">
         <button class="pill-btn active" data-bike="trail" title="Stisykkel (Trek Top Fuel)">🚵<span class="bike-label"> Stisykkel</span></button>
         <button class="pill-btn" data-bike="xco" title="XCO">⚡<span class="bike-label"> XCO</span></button>
         <button class="pill-btn" data-bike="dirt" title="Dirt">🔥<span class="bike-label"> Dirt</span></button>
       </div>
       <div class="action-row">
-        <button class="pill-btn" id="btnNickname" title="Bytt kallenavn">👤 Velg navn</button>
-        <button class="pill-btn" id="btnStyle" title="Bytt farger på sykkel og tøy">🎨</button>
+        <button class="pill-btn desktop-only-action" id="btnNickname" title="Bytt kallenavn">👤 Velg navn</button>
+        <button class="pill-btn desktop-only-action" id="btnStyle" title="Bytt farger på sykkel og tøy">🎨</button>
+        <button class="pill-btn desktop-only-action active" id="btnMusic" title="Slå av/på musikk (M)">🎸</button>
+        <button class="pill-btn desktop-only-action" id="btnFullscreen" title="Fullskjerm (F)">⛶</button>
+        <button class="pill-btn" id="btnSettings" title="Innstillinger, sykkel &amp; farger">⚙️</button>
         <button class="pill-btn" id="btnLeaderboard" title="Felles toppliste">🏆</button>
-        <button class="pill-btn active" id="btnMusic" title="Slå av/på musikk (M)">🎸</button>
-        <button class="pill-btn" id="btnFullscreen" title="Fullskjerm (F)">⛶</button>
         <button class="pill-btn" id="btnRestart" title="Start på nytt (R)">↻</button>
       </div>
     </div>
@@ -393,6 +493,12 @@
 
   <div class="chase-hud" id="chaseHud">
     <div class="pb-countdown" id="hudCountdown"></div>
+    <div class="trail-progress" id="trailProgress">
+      <div class="tp-track" id="tpTrack">
+        <div class="tp-fill" id="tpFill"></div>
+      </div>
+      <div class="tp-icons"><span>🏔️</span><span>🌲</span><span>🍁</span><span>🎢</span><span>🌾</span><span>🌊</span><span>🌌</span></div>
+    </div>
     <div class="chase-next" id="hudNextList"></div>
     <div class="status-banner" id="statusBanner">Trykk / dra bakover for å starte! 🚵</div>
   </div>
@@ -412,6 +518,7 @@
       <div class="pad-label bot">LAV / PUMP</div>
       <div class="pad-label left">BAK</div>
       <div class="pad-label right">FREM</div>
+      <div class="pad-start-hint" id="padStartHint"><span class="hint-arrow">←</span><span class="hint-ghost"></span></div>
       <div class="pad-knob" id="padKnob"></div>
     </div>
   </div>
@@ -465,6 +572,24 @@
         <div class="lb-list" id="fullLbList"><div class="lb-empty">Laster toppliste...</div></div>
       </div>
       <button class="btn-secondary" id="btnCloseLb">Lukk</button>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="settingsModal">
+    <div class="modal-card">
+      <h2>⚙️ Innstillinger</h2>
+      <div class="settings-section">
+        <div class="style-label">🚵 Velg sykkel</div>
+        <div class="settings-row">
+          <button class="pill-btn active" data-bike="trail" type="button">🚵 Stisykkel</button>
+          <button class="pill-btn" data-bike="xco" type="button">⚡ XCO</button>
+          <button class="pill-btn" data-bike="dirt" type="button">🔥 Dirt</button>
+        </div>
+      </div>
+      <button class="settings-action-btn" id="setBtnStyle" type="button"><span>🎨 Farger på sykkel &amp; tøy</span><span>Endre ›</span></button>
+      <button class="settings-action-btn" id="setBtnNick" type="button"><span>👤 Kallenavn</span><span id="setNickVal">Velg</span></button>
+      <button class="settings-action-btn" id="setBtnMusic" type="button"><span>🎸 Musikk &amp; fjellvind</span><span id="setMusicVal">På</span></button>
+      <button class="btn-go" id="btnCloseSettings" type="button" style="margin-top:6px;">Tilbake til spillet 🚵</button>
     </div>
   </div>
 
@@ -2633,8 +2758,54 @@
     const balanceDot = document.getElementById("balanceDot");
     const pad2d = document.getElementById("pad2d");
     const padKnob = document.getElementById("padKnob");
+    const padStartHint = document.getElementById("padStartHint");
     const brakeBtn = document.getElementById("brakeBtn");
     const brakeFill = document.getElementById("brakeFill");
+    const speedLines = document.getElementById("speedLines");
+    const fxLayer = document.getElementById("fxLayer");
+    const tpTrack = document.getElementById("tpTrack");
+    const tpFill = document.getElementById("tpFill");
+    const settingsModal = document.getElementById("settingsModal");
+    const setNickVal = document.getElementById("setNickVal");
+    const setMusicVal = document.getElementById("setMusicVal");
+    let camShake = 0;
+
+    function spawnConfetti(count = 22) {
+      const colors = ["#ffd166", "#4ce89a", "#38bdf8", "#ff7a33", "#ffffff"];
+      const cx = window.innerWidth * 0.5, cy = window.innerHeight * 0.24;
+      for (let i = 0; i < count; i++) {
+        const el = document.createElement("div");
+        el.className = "fx-spark";
+        el.style.left = `${cx}px`;
+        el.style.top = `${cy}px`;
+        el.style.background = colors[i % colors.length];
+        fxLayer.appendChild(el);
+        const ang = (Math.random() - 0.5) * Math.PI * 1.4 - Math.PI * 0.5;
+        const spd = 110 + Math.random() * 220;
+        const vx = Math.cos(ang) * spd, vy = Math.sin(ang) * spd;
+        const rot = (Math.random() - 0.5) * 720;
+        const anim = el.animate([
+          { transform: "translate(0, 0) rotate(0deg) scale(1)", opacity: 1 },
+          { transform: `translate(${vx * 0.9}px, ${vy * 0.7 + 160}px) rotate(${rot}deg) scale(0.4)`, opacity: 0 }
+        ], { duration: 850 + Math.random() * 350, easing: "cubic-bezier(0.2, 0.7, 0.3, 1)" });
+        anim.onfinish = () => el.remove();
+      }
+    }
+
+    function updateProgressDots() {
+      tpTrack.querySelectorAll(".tp-dot").forEach((d) => d.remove());
+      const top3 = globalLeaderboard.slice(0, 3);
+      top3.forEach((row, idx) => {
+        const s = Number(row.score);
+        if (!Number.isFinite(s) || s <= 0) return;
+        const pct = Math.max(2, Math.min(99, (s / 500) * 100));
+        const dot = document.createElement("div");
+        dot.className = "tp-dot" + (idx === 0 ? " wr" : "");
+        dot.style.left = `${pct}%`;
+        dot.title = `${row.player_name}: ${s.toFixed(1)} m`;
+        tpTrack.appendChild(dot);
+      });
+    }
     const gameOverModal = document.getElementById("gameOverModal");
     const leaderboardModal = document.getElementById("leaderboardModal");
     const nicknameModal = document.getElementById("nicknameModal");
@@ -2654,6 +2825,7 @@
     function updateNicknameBadge() {
       const name = getPlayerName();
       btnNickname.textContent = name ? `👤 ${name}` : "👤 Velg navn";
+      if (setNickVal) setNickVal.textContent = name || "Velg ›";
     }
     function openNicknameModal(canDismiss = true) {
       nickInput.value = getPlayerName();
@@ -2739,6 +2911,7 @@
         lastPassedCount = passedCount;
         audio.land();
         spawnDust3D(state.x, state.y - bike.wheelRadius, 12);
+        spawnConfetti(20);
       }
 
       if (remaining.length > 0) {
@@ -2806,6 +2979,7 @@
         globalLeaderboard = allRes.data;
       }
       renderActiveLeaderboards();
+      updateProgressDots();
       const bestNow = Math.max(loadBests()[currentBikeKey] || 0, globalLeaderboard[0] ? Number(globalLeaderboard[0].score) : 0);
       if (hudBest) hudBest.textContent = `${bestNow.toFixed(1)} m`;
       if (state && typeof state.manualDist === "number") updateChaseHUD(state.manualDist, false);
@@ -2945,8 +3119,10 @@
     document.querySelectorAll("[data-bike]").forEach((btn) => {
       btn.addEventListener("click", () => {
         audio.init(); currentBikeKey = btn.dataset.bike;
-        document.querySelectorAll("[data-bike]").forEach((b) => b.classList.toggle("active", b === btn));
-        btn.blur(); resetRun();
+        document.querySelectorAll("[data-bike]").forEach((b) => b.classList.toggle("active", b.dataset.bike === currentBikeKey));
+        btn.blur();
+        settingsModal.classList.remove("show");
+        resetRun();
       });
     });
     const btnMusic = document.getElementById("btnMusic");
@@ -2955,8 +3131,27 @@
       audio.musicOn = !audio.musicOn;
       btnMusic.classList.toggle("active", audio.musicOn);
       btnMusic.textContent = audio.musicOn ? "🎸" : "🔇";
+      if (setMusicVal) setMusicVal.textContent = audio.musicOn ? "På" : "Av";
       if (audio.musicOn && state.phase === "manual" && !audio.musicTimer) audio.startMusicForRun();
     }
+    document.getElementById("btnSettings").addEventListener("click", (e) => {
+      e.target.blur();
+      updateNicknameBadge();
+      if (setMusicVal) setMusicVal.textContent = audio.musicOn ? "På" : "Av";
+      settingsModal.classList.add("show");
+    });
+    document.getElementById("btnCloseSettings").addEventListener("click", () => settingsModal.classList.remove("show"));
+    settingsModal.addEventListener("click", (e) => { if (e.target === settingsModal) settingsModal.classList.remove("show"); });
+    document.getElementById("setBtnStyle").addEventListener("click", () => {
+      settingsModal.classList.remove("show");
+      renderStyleSwatches();
+      styleModal.classList.add("show");
+    });
+    document.getElementById("setBtnNick").addEventListener("click", () => {
+      settingsModal.classList.remove("show");
+      openNicknameModal(true);
+    });
+    document.getElementById("setBtnMusic").addEventListener("click", () => toggleMusic());
     btnMusic.addEventListener("click", (e) => { e.target.blur(); toggleMusic(); });
     const btnFullscreen = document.getElementById("btnFullscreen");
     if (!document.documentElement.requestFullscreen && !document.documentElement.webkitRequestFullscreen) {
@@ -3024,7 +3219,7 @@
     });
 
     function isAnyModalOpen() {
-      return nicknameModal.classList.contains("show") || gameOverModal.classList.contains("show") || leaderboardModal.classList.contains("show") || styleModal.classList.contains("show");
+      return nicknameModal.classList.contains("show") || gameOverModal.classList.contains("show") || leaderboardModal.classList.contains("show") || styleModal.classList.contains("show") || settingsModal.classList.contains("show");
     }
 
     function resetRun() {
@@ -3082,6 +3277,12 @@
       statusBanner.textContent = "Trykk / dra bakover for å starte! 🚵";
       hudDist.className = "dist-big waiting";
       hudDist.textContent = "0.0 m";
+      tpFill.style.width = "0%";
+      padStartHint.classList.remove("hidden");
+      padKnob.className = "pad-knob";
+      brakeBtn.classList.remove("braking");
+      speedLines.style.opacity = "0";
+      camShake = 0;
       const bestStart = Math.max(loadBests()[currentBikeKey] || 0, globalLeaderboard[0] ? Number(globalLeaderboard[0].score) : 0);
       hudBest.textContent = `${bestStart.toFixed(1)} m`;
       lastChaseKey = "";
@@ -3147,6 +3348,7 @@
           state.launchGrace = 0.20;
           state.phase = "manual";
           state.manualStartX = state.x;
+          padStartHint.classList.add("hidden");
           audio.start();
           audio.startMusicForRun();
           statusBanner.style.opacity = "0";
@@ -3225,6 +3427,7 @@
         if (!launch) {
           if (!wasG && state.airTime > 0.25) {
             state.suspComp = Math.min(1, Math.abs(state.vy) * 0.14);
+            camShake = Math.min(0.28, Math.abs(state.vy) * 0.025);
             if (state.phase === "manual") {
               state.airCount++;
               const flipsNow = Math.floor((Math.abs(state.airSpin) + 1.15) / (Math.PI * 2));
@@ -3232,6 +3435,7 @@
                 state.flipCount += flipsNow;
                 audio.playCrash();
                 spawnDust3D(state.x, rearG.y, 16);
+                spawnConfetti(30);
                 statusBanner.textContent = flipsNow >= 2 ? `🔄 ${flipsNow}x BACKFLIP LANDET!! 🤯🔥` : "🔄 BACKFLIP LANDET!! 🔥";
                 statusBanner.style.opacity = "1";
                 if (biomeToastTimer) clearTimeout(biomeToastTimer);
@@ -3428,7 +3632,10 @@
       const lookX = state.x + camLead;
       const camZ = 10.6 + portraitExtra * 11.0;
       const camY = state.y + 2.3 + portraitExtra * 0.9;
-      _targetCamPos.set(lookX - (isPortrait ? 0.35 : 0.8), camY, camZ);
+      const shakeX = camShake > 0.005 ? (Math.random() - 0.5) * camShake : 0;
+      const shakeY = camShake > 0.005 ? (Math.random() - 0.5) * camShake : 0;
+      camShake *= Math.pow(0.008, dt);
+      _targetCamPos.set(lookX - (isPortrait ? 0.35 : 0.8) + shakeX, camY + shakeY, camZ);
       camera.position.lerp(_targetCamPos, 0.12);
       camera.lookAt(lookX + (isPortrait ? 0.25 : 0.6), state.y + 0.55, -0.5);
 
@@ -3438,14 +3645,19 @@
       sunLight.target.position.set(state.x + 2, state.y, 0);
       sunMesh.position.set(state.x + 70, state.y + currentSunY, -85);
 
-      // Update minimal HUD + PB countdown + animated Speedometer arc + subtle speed FOV
+      // Update minimal HUD + PB countdown + 0-500m progress bar + speed lines + joystick balance glow!
       brakeFill.style.height = `${Math.round(state.brakeLevel * 100)}%`;
+      brakeBtn.classList.toggle("braking", state.brakeLevel > 0.22);
       if (state.phase === "manual") {
         hudDist.textContent = `${state.manualDist.toFixed(1)} m`;
+        tpFill.style.width = `${Math.min(100, (state.manualDist / 500) * 100).toFixed(1)}%`;
         updateChaseHUD(state.manualDist, true);
+        // Live balance-point glow right on the joystick knob!
+        padKnob.className = "pad-knob" + (Math.abs(state.comWorldX) < 0.11 ? "" : (state.comWorldX < 0 ? " warn-back" : " warn-fwd"));
       }
       const kmh = Math.hypot(state.vx, state.vy) * 3.6;
       hudSpeed.textContent = `${Math.round(kmh)}`;
+      speedLines.style.opacity = state.phase === "manual" && kmh > 48 ? Math.min(0.65, (kmh - 48) / 38).toFixed(2) : "0";
       const speedFrac = Math.max(0, Math.min(1, kmh / 85));
       speedoArc.style.strokeDashoffset = `${(94.25 * (1 - speedFrac)).toFixed(1)}`;
       speedoArc.style.stroke = kmh > 60 ? "#ff5252" : kmh > 40 ? "#ff9f43" : "#4ce89a";
