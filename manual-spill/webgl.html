@@ -290,9 +290,10 @@
       .speedo-unit { font-size: 0.5rem; bottom: 2px; }
       .pill-btn { padding: 5px 7px; font-size: 0.7rem; border-radius: 9px; }
       .pill-btn .bike-label { display: none; }
-      .chase-hud { top: clamp(104px, 20vh, 170px); }
-      .pb-countdown { font-size: clamp(1.3rem, 5.5vw, 1.75rem); padding: 6px 14px; }
-      .status-banner { font-size: 0.76rem; padding: 4px 12px; }
+      .chase-hud { top: max(76px, calc(env(safe-area-inset-top) + 72px)); gap: 4px; }
+      .pb-countdown { font-size: clamp(1.08rem, 4.5vw, 1.48rem); padding: 4px 12px; border-radius: 12px; }
+      .chase-pill { font-size: 0.66rem; padding: 2px 7px; }
+      .status-banner { font-size: 0.72rem; padding: 3px 10px; }
       /* Larger, symmetrical touch controls on portrait mobile */
       .brake-btn { width: clamp(80px, 21vw, 102px); height: clamp(178px, 48vw, 224px); border-radius: 28px; }
       .pad-2d { width: clamp(178px, 48vw, 224px); height: clamp(178px, 48vw, 224px); border-radius: 28px; }
