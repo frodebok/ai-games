@@ -221,21 +221,22 @@
       border-radius: 12px; padding: 10px 12px; margin-bottom: 14px; text-align: left;
     }
     .lb-title {
-      font-size: 0.74rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase;
-      color: var(--muted); margin-bottom: 6px; display: flex; justify-content: space-between;
+      font-size: 0.72rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase;
+      color: var(--muted); margin-bottom: 6px; display: flex; justify-content: space-between; gap: 8px;
     }
+    .lb-title span { white-space: nowrap; }
     .lb-list { display: flex; flex-direction: column; gap: 4px; }
     .lb-row {
-      display: flex; align-items: center; justify-content: space-between; gap: 8px;
-      font-size: 0.84rem; padding: 4px 6px; border-radius: 7px;
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      font-size: 0.82rem; padding: 4px 6px; border-radius: 7px;
       background: rgba(255,255,255,0.03);
     }
     .lb-row.top1 { background: rgba(255, 209, 102, 0.14); color: #ffd166; font-weight: 700; }
-    .lb-rank { width: 22px; font-weight: 800; color: var(--muted); flex-shrink: 0; }
+    .lb-rank { width: 22px; font-weight: 800; color: var(--muted); flex-shrink: 0; white-space: nowrap; }
     .lb-row.top1 .lb-rank { color: #ffd166; }
-    .lb-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .lb-meta { font-size: 0.72rem; color: var(--muted); flex-shrink: 0; }
-    .lb-score { font-weight: 800; font-variant-numeric: tabular-nums; color: var(--green); flex-shrink: 0; }
+    .lb-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .lb-meta { font-size: 0.70rem; color: var(--muted); flex-shrink: 0; white-space: nowrap; }
+    .lb-score { font-weight: 800; font-variant-numeric: tabular-nums; color: var(--green); flex-shrink: 0; white-space: nowrap; }
     .lb-empty { font-size: 0.8rem; color: var(--muted); text-align: center; padding: 6px 0; }
     .btn-go {
       width: 100%; background: linear-gradient(135deg, #ff8b3d, #ff5e2b); color: #fff;
@@ -273,6 +274,21 @@
       .chase-hud { top: clamp(104px, 20vh, 170px); }
       .pb-countdown { font-size: clamp(1.3rem, 5.5vw, 1.75rem); padding: 6px 14px; }
       .status-banner { font-size: 0.76rem; padding: 4px 12px; }
+      /* Larger, more comfortable joystick pad on portrait mobile */
+      .pad-2d { width: clamp(178px, 48vw, 224px); height: clamp(178px, 48vw, 224px); border-radius: 28px; }
+      .pad-knob { width: 48px; height: 48px; margin-left: -24px; margin-top: -24px; }
+      /* Compact, crisp result modal on narrow vertical phones (no awkward wrapping!) */
+      .modal-overlay { padding: 12px; }
+      .modal-card { padding: 15px 14px; max-width: min(92vw, 340px); border-radius: 17px; }
+      .modal-card h2 { font-size: 1.15rem; }
+      .modal-dist { font-size: 2.0rem; margin: 2px 0; }
+      .modal-stats { font-size: 0.78rem; line-height: 1.4; margin-bottom: 8px; }
+      .lb-status { font-size: 0.72rem; margin-bottom: 6px; }
+      .lb-box { padding: 8px 9px; margin-bottom: 10px; }
+      .lb-title { font-size: 0.66rem; }
+      .lb-row { font-size: 0.76rem; padding: 3px 5px; }
+      .lb-meta { font-size: 0.65rem; }
+      .btn-go { padding: 11px 14px; font-size: 0.92rem; }
     }
     /* Landscape phone (short viewport height): keep top bar & countdown ultra-compact with ZERO overlap! */
     @media (max-height: 520px) {
@@ -303,9 +319,9 @@
       .chase-next { display: none; }
       .status-banner { font-size: 0.68rem; padding: 3px 9px; }
       .touch-controls { bottom: max(8px, env(safe-area-inset-bottom)); }
-      .brake-btn { width: 66px; height: 92px; border-radius: 16px; font-size: 0.66rem; }
-      .pad-2d { width: 112px; height: 112px; border-radius: 20px; }
-      .pad-knob { width: 34px; height: 34px; }
+      .brake-btn { width: 74px; height: 106px; border-radius: 18px; font-size: 0.68rem; }
+      .pad-2d { width: 138px; height: 138px; border-radius: 22px; }
+      .pad-knob { width: 40px; height: 40px; margin-left: -20px; margin-top: -20px; }
     }
   </style>
 </head>
