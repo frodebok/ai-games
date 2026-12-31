@@ -1137,8 +1137,9 @@
     const matPineLight = new THREE.MeshStandardMaterial({ color: 0x2a664b, roughness: 0.85, flatShading: true });
     const matTrunk = new THREE.MeshStandardMaterial({ color: 0x4a3121, roughness: 0.95 });
     const matRock = new THREE.MeshStandardMaterial({ color: 0x5d6b73, roughness: 0.9, flatShading: true });
-    const matMountain = new THREE.MeshStandardMaterial({ color: 0x35536b, roughness: 0.95, flatShading: true });
-    const matSnow = new THREE.MeshStandardMaterial({ color: 0xedf6fa, roughness: 0.75, flatShading: true });
+    const matMountain = new THREE.MeshStandardMaterial({ color: 0x35536b, roughness: 0.94, flatShading: true });
+    const matRidge = new THREE.MeshStandardMaterial({ color: 0x263f52, roughness: 0.96, flatShading: true });
+    const matSnow = new THREE.MeshStandardMaterial({ color: 0xedf6fa, roughness: 0.72, flatShading: true });
 
     // Dynamic 50 m Mountain-to-Valley Biomes (synced with real 3D landscape prop zones!)
     const BIOMES = [
@@ -1211,6 +1212,7 @@
       matPineLight.color.copy(b.pineL);
       matRock.color.copy(b.rock);
       matMountain.color.copy(b.mtn);
+      matRidge.color.copy(b.mtn).multiplyScalar(0.72);
       matSnow.color.copy(b.snow);
       if (biomeToastTimer) { clearTimeout(biomeToastTimer); biomeToastTimer = null; }
     }
@@ -1245,6 +1247,7 @@
       matPineLight.color.lerp(b.pineL, t);
       matRock.color.lerp(b.rock, t);
       matMountain.color.lerp(b.mtn, t);
+      matRidge.color.copy(matMountain.color).multiplyScalar(0.72);
       matSnow.color.lerp(b.snow, t);
     }
 
@@ -1355,11 +1358,46 @@
     const GEO_FENCE_RAIL = new THREE.BoxGeometry(2.2, 0.08, 0.07);
     const GEO_LANTERN_POST = new THREE.CylinderGeometry(0.05, 0.07, 2.2, 6);
     const GEO_LANTERN_BULB = new THREE.OctahedronGeometry(0.22, 0);
-    const GEO_MTN_PEAK = new THREE.ConeGeometry(1, 1, 5);
-    const GEO_MTN_CAP = new THREE.ConeGeometry(0.365, 0.34, 5);
+    function makeSculptedPeakGeo(seed, isSnowCap = false) {
+      // Sculpted jagged alpine massif (craggy granite arêtes + organic wavy snowline — no flat traffic cones!)
+      const radialSegs = 9, heightSegs = isSnowCap ? 3 : 4;
+      const geo = new THREE.ConeGeometry(isSnowCap ? 0.45 : 1.0, isSnowCap ? 0.42 : 1.0, radialSegs, heightSegs, isSnowCap);
+      const pos = geo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        let vx = pos.getX(i), vy = pos.getY(i), vz = pos.getZ(i);
+        const hNorm = (vy + (isSnowCap ? 0.21 : 0.5)) / (isSnowCap ? 0.42 : 1.0); // 0 = base, 1 = apex
+        const rad = Math.hypot(vx, vz);
+        if (rad > 0.001) {
+          const ang = Math.atan2(vz, vx);
+          const ridge = 1.0 + 0.26 * Math.sin(ang * 3 + seed) + 0.14 * Math.cos(ang * 5 - seed * 1.7);
+          const crag = 1.0 + 0.09 * Math.sin(hNorm * 9.0 + ang * 2.0 + seed);
+          const scale = ridge * crag * (isSnowCap ? 1.02 : 1.0);
+          vx *= scale;
+          vz *= scale;
+          // Organic wavy snowline draping lower into alpine gullies
+          if (isSnowCap && hNorm < 0.25) {
+            vy -= (0.06 + 0.07 * Math.sin(ang * 3 + seed + 1.1) + 0.04 * Math.cos(ang * 5 - seed)) * (1 - hNorm * 4);
+          }
+          // Subtle asymmetric summit lean
+          vx += Math.sin(seed) * 0.12 * hNorm;
+        } else {
+          // Slightly lean the apex for dramatic Matterhorn / Jotunheimen profile
+          vx += Math.sin(seed) * 0.12;
+        }
+        pos.setXYZ(i, vx, vy, vz);
+      }
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    const MTN_VARIANTS = [1.3, 2.9, 4.7, 6.4].map((s) => ({
+      peak: makeSculptedPeakGeo(s, false),
+      snow: makeSculptedPeakGeo(s, true),
+    }));
     const SHARED_GEOS = new Set([
       GEO_TRUNK, GEO_PINE_0, GEO_PINE_1, GEO_PINE_2, GEO_CANOPY, GEO_ROCK, GEO_SNOW_PATCH,
-      GEO_FENCE_POST, GEO_FENCE_RAIL, GEO_LANTERN_POST, GEO_LANTERN_BULB, GEO_MTN_PEAK, GEO_MTN_CAP
+      GEO_FENCE_POST, GEO_FENCE_RAIL, GEO_LANTERN_POST, GEO_LANTERN_BULB,
+      ...MTN_VARIANTS.flatMap((v) => [v.peak, v.snow])
     ]);
 
     function disposeObjectGeometries(obj) {
@@ -1620,26 +1658,58 @@
         }
         builtPropX += 3.2;
       }
-      // Distant snow-capped 3D alpine peaks
-      while (builtMtnX < xNow + 140) {
+      // Layered sculpted 3D alpine mountain ranges (darker mid-ground foothills + jagged snow-capped distant massifs!)
+      while (builtMtnX < xNow + 150) {
         const x = builtMtnX;
         const y = terrain.sample(Math.max(0, x)).y;
-        const h = 24 + hash01(x * 1.7) * 26;
-        const r = 14 + hash01(x * 2.9) * 12;
+        const vIdx = Math.floor(hash01(x * 3.7) * MTN_VARIANTS.length);
+        const vSub = (vIdx + 1) % MTN_VARIANTS.length;
+        const vRidge = (vIdx + 2) % MTN_VARIANTS.length;
+
+        // 1. Far jagged snow-capped massif (main peak + flanking shoulder sub-peak!)
+        const h = 28 + hash01(x * 1.7) * 26;
+        const r = 16 + hash01(x * 2.9) * 13;
         const mGroup = new THREE.Group();
-        const peak = new THREE.Mesh(GEO_MTN_PEAK, matMountain);
-        peak.scale.set(r, h, r);
+        const peak = new THREE.Mesh(MTN_VARIANTS[vIdx].peak, matMountain);
+        peak.scale.set(r * 1.15, h, r * 0.9);
         peak.position.y = h * 0.5;
         mGroup.add(peak);
-        const cap = new THREE.Mesh(GEO_MTN_CAP, matSnow);
-        cap.scale.set(r, h, r);
-        cap.position.y = h * 0.838;
+        const cap = new THREE.Mesh(MTN_VARIANTS[vIdx].snow, matSnow);
+        cap.scale.set(r * 1.15, h, r * 0.9);
+        cap.position.y = h * 0.79;
         mGroup.add(cap);
-        mGroup.position.set(x, y - 14, -46 - hash01(x * 5.1) * 28);
-        mGroup.userData.endX = x + 40;
+
+        // Flanking alpine shoulder peak for a rich multi-ridge mountain range silhouette
+        const shH = h * (0.58 + hash01(x * 6.3) * 0.22);
+        const shR = r * 0.85;
+        const shSide = hash01(x * 4.3) > 0.5 ? 1 : -1;
+        const subPeak = new THREE.Mesh(MTN_VARIANTS[vSub].peak, matMountain);
+        subPeak.scale.set(shR * 1.1, shH, shR * 0.85);
+        subPeak.position.set(shSide * r * 0.72, shH * 0.5, 2.5);
+        mGroup.add(subPeak);
+        if (shH > 26) {
+          const subCap = new THREE.Mesh(MTN_VARIANTS[vSub].snow, matSnow);
+          subCap.scale.set(shR * 1.1, shH, shR * 0.85);
+          subCap.position.set(shSide * r * 0.72, shH * 0.79, 2.5);
+          mGroup.add(subCap);
+        }
+
+        mGroup.position.set(x, y - 15, -54 - hash01(x * 5.1) * 26);
+        mGroup.userData.endX = x + 46;
         worldGroup.add(mGroup);
         spawnedChunks.push(mGroup);
-        builtMtnX += 26;
+
+        // 2. Closer dark mid-ground alpine ridge/foothill for true parallax depth
+        const fhH = 14 + hash01(x * 8.3) * 11;
+        const fhR = 14 + hash01(x * 2.1) * 10;
+        const ridge = new THREE.Mesh(MTN_VARIANTS[vRidge].peak, matRidge);
+        ridge.scale.set(fhR * 1.35, fhH, fhR * 0.7);
+        ridge.position.set(x + 11, y - 10 + fhH * 0.5, -28 - hash01(x * 7.7) * 10);
+        ridge.userData.endX = x + 42;
+        worldGroup.add(ridge);
+        spawnedChunks.push(ridge);
+
+        builtMtnX += 24;
       }
       // Prune old chunks behind camera & dispose procedural terrain geometries
       while (spawnedChunks.length > 0 && spawnedChunks[0].userData.endX < xNow - 24) {
