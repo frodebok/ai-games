@@ -526,7 +526,8 @@
           }
         }
         if (this.ctx && this.ctx.state !== "running") {
-          this.ctx.resume().catch(() => {});
+          const p = this.ctx.resume();
+          if (p && p.catch) p.catch(() => {});
           // Play a 1-sample silent buffer to reliably unlock iOS Safari AudioContext on touch gestures
           try {
             const sb = this.ctx.createBuffer(1, 1, 22050);
@@ -534,7 +535,22 @@
             ss.buffer = sb; ss.connect(this.ctx.destination); ss.start(0);
           } catch {}
         }
-        if (this.musicOn && !this.musicTimer && this.ctx) this.startRockLoop();
+      }
+      startMusicForRun() {
+        this.init();
+        if (!this.ctx || !this.musicOn) return;
+        if (this.musicTimer) { clearTimeout(this.musicTimer); this.musicTimer = null; }
+        this.step = 0;
+        this.lastZone = 0;
+        if (this.ctx.state === "running") {
+          this.startRockLoop();
+        } else {
+          this.ctx.resume().then(() => {
+            if (this.musicOn && !this.musicTimer) this.startRockLoop();
+          }).catch(() => {});
+          // Also schedule loop immediately so it begins as soon as AudioContext transitions to running
+          this.startRockLoop();
+        }
       }
       updateWind(zone, kmh) {
         if (!this.ctx || !this.windGain || !this.windFilter) return;
@@ -2554,6 +2570,7 @@
       audio.musicOn = !audio.musicOn;
       btnMusic.classList.toggle("active", audio.musicOn);
       btnMusic.textContent = audio.musicOn ? "🎸" : "🔇";
+      if (audio.musicOn && state.phase === "manual" && !audio.musicTimer) audio.startMusicForRun();
     }
     btnMusic.addEventListener("click", (e) => { e.target.blur(); toggleMusic(); });
     const btnFullscreen = document.getElementById("btnFullscreen");
@@ -2699,6 +2716,7 @@
           state.phase = "manual";
           state.manualStartX = state.x;
           audio.start();
+          audio.startMusicForRun();
           statusBanner.style.opacity = "0";
           hudDist.className = "dist-big";
         }
