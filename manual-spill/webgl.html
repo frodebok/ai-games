@@ -3477,6 +3477,20 @@
         state.wheelSpin += (state.vx / bike.wheelRadius) * dt * 0.7;
       }
       state.x += state.vx * dt; state.y += state.vy * dt;
+      // Hard post-step rear-wheel terrain floor so high-speed pump track troughs NEVER let the tire clip through dirt!
+      const postG = terrain.sample(state.x);
+      const postFloorY = postG.y + bike.wheelRadius;
+      if (state.y < postFloorY) {
+        state.y = postFloorY;
+        const postSlopeAng = Math.atan(postG.slope);
+        const minVy = state.vx * Math.tan(postSlopeAng);
+        if (state.vy < minVy) {
+          const vTan = Math.hypot(state.vx, state.vy);
+          state.vx = vTan * Math.cos(postSlopeAng);
+          state.vy = vTan * Math.sin(postSlopeAng);
+        }
+        state.rearGrounded = true;
+      }
       state.suspComp = Math.max(0, state.suspComp - dt * 4.5);
 
       const comLocalX = bike.riderBaseX + state.rx * bike.riderRangeX;
@@ -3508,18 +3522,19 @@
       if (state.theta > Math.PI * 1.65) state.theta -= Math.PI * 2;
       if (state.theta < -Math.PI * 1.65) state.theta += Math.PI * 2;
 
-      // Exact front-wheel ground contact check (iterated so front tire NEVER clips through terrain!)
+      // Exact front-wheel ground contact check (iterated so front tire NEVER clips through tight pump-track rollers!)
+      const DIRT_DROP = 0.04;
       let frontX = state.x + bike.wheelbase * Math.cos(state.theta);
       let frontY = state.y + bike.wheelbase * Math.sin(state.theta);
       let frontG = terrain.sample(frontX);
-      let clearance = (frontY - bike.wheelRadius) - frontG.y;
+      let clearance = (frontY - bike.wheelRadius) - (frontG.y - DIRT_DROP);
 
       if (state.launchGrace > 0) state.launchGrace = Math.max(0, state.launchGrace - dt);
       if (clearance <= 0) {
-        for (let iter = 0; iter < 2; iter++) {
+        for (let iter = 0; iter < 3; iter++) {
           frontX = state.x + bike.wheelbase * Math.cos(state.theta);
           frontG = terrain.sample(frontX);
-          const dy = (frontG.y + bike.wheelRadius) - state.y;
+          const dy = (frontG.y - DIRT_DROP + bike.wheelRadius) - state.y;
           const targetTheta = Math.asin(Math.max(-0.98, Math.min(0.98, dy / bike.wheelbase)));
           if (state.theta < targetTheta) state.theta = targetTheta;
         }
@@ -3530,7 +3545,7 @@
         statusBanner.style.opacity = "0"; hudDist.className = "dist-big";
       }
 
-      // Real physical ground-contact check: only fail when a body part or bike part (other than rear wheel) actually hits the dirt!
+      // Real physical ground-contact check against actual sunken dirt surface (zero mid-air false fails!)
       if (state.phase === "manual") {
         const wb = bike.wheelbase;
         const bbX = wb * 0.37, bbY = -0.02;
@@ -3547,6 +3562,11 @@
           const minOver = sadTopY + 0.085 + arc * 0.065;
           if (hipY < minOver) hipY = minOver;
         }
+        const rearTireDist = Math.hypot(hipX, hipY);
+        const minTireClear = bike.wheelRadius + 0.145;
+        if (hipX < sadX && rearTireDist < minTireClear) {
+          hipY = Math.sqrt(Math.max(0.01, minTireClear * minTireClear - hipX * hipX));
+        }
         const hdx = hipX - bbX, hdy = hipY - bbY;
         const hDist = Math.hypot(hdx, hdy);
         if (hDist > 0.84) { hipX = bbX + (hdx / hDist) * 0.84; hipY = bbY + (hdy / hDist) * 0.84; }
@@ -3561,7 +3581,8 @@
         const hitCheck = (lx, ly, rad, msg) => {
           const wx = state.x + lx * cosT - ly * sinT;
           const wy = state.y + lx * sinT + ly * cosT;
-          if (wy - rad <= terrain.sample(wx).y) {
+          const dirtSurfaceY = terrain.sample(wx).y - DIRT_DROP;
+          if (wy - rad <= dirtSurfaceY) {
             triggerFail(msg);
             return true;
           }
@@ -3569,11 +3590,11 @@
         };
 
         if (
-          hitCheck(shX + 0.085, shY + 0.185, 0.135, "Hjelmen tok nedi! 🪖") ||
-          hitCheck(shX, shY, 0.13, "Ryggen tok nedi! 😅") ||
-          hitCheck(hipX, hipY, 0.11, "Rumpa tok nedi! 😅") ||
-          hitCheck(sadX, sadTopY, 0.04, "Setet tok nedi! 🚵") ||
-          hitCheck(barX, barY, 0.04, "Styret tok nedi! 🚵")
+          hitCheck(shX + 0.085, shY + 0.185, 0.09, "Hjelmen tok nedi! 🪖") ||
+          hitCheck(shX, shY, 0.075, "Ryggen tok nedi! 😅") ||
+          hitCheck(hipX, hipY, 0.055, "Rumpa tok nedi! 😅") ||
+          hitCheck(sadX, sadTopY, 0.015, "Setet tok nedi! 🚵") ||
+          hitCheck(barX, barY, 0.02, "Styret tok nedi! 🚵")
         ) return;
       }
 
